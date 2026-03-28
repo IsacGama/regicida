@@ -7,6 +7,10 @@ import {
   PlayExpansionPayload,
   VoteAssassinationPayload,
   IntrigueAction,
+  AIPersonality,
+  AI_PERSONALITIES,
+  BOT_NAME_POOL,
+  MAX_PLAYERS,
 } from '@regicida/shared';
 import { ServerGameState } from '@regicida/shared';
 import { createEmptyBoard } from './board';
@@ -81,9 +85,50 @@ export class GameInstance {
       isEliminated: false,
       isConnected: true,
       actionsRemaining: 0,
+      isBot: false,
     };
     this.state.players.push(player);
     return player;
+  }
+
+  addBot(): Player | string {
+    if (this.state.phase !== 'LOBBY') return 'Partida já iniciada';
+    if (this.state.players.length >= MAX_PLAYERS) return 'Sala cheia (máx. 6)';
+
+    const botId = `bot-${uuidv4()}`;
+
+    // Pick random personality
+    const personality = AI_PERSONALITIES[Math.floor(Math.random() * AI_PERSONALITIES.length)];
+
+    // Pick random name not already in use
+    const usedNames = new Set(this.state.players.map(p => p.displayName));
+    const available = BOT_NAME_POOL.filter(n => !usedNames.has(n));
+    const displayName = available.length > 0
+      ? available[Math.floor(Math.random() * available.length)]
+      : `Bot ${this.state.players.filter(p => p.isBot).length + 1}`;
+
+    const player: Player = {
+      id: botId,
+      reconnectToken: '',
+      displayName,
+      house: 'A',
+      isNeutral: false,
+      isEliminated: false,
+      isConnected: true,
+      actionsRemaining: 0,
+      isBot: true,
+      botPersonality: personality,
+    };
+    this.state.players.push(player);
+    return player;
+  }
+
+  removeBot(botId: string): string | null {
+    if (this.state.phase !== 'LOBBY') return 'Partida já iniciada';
+    const idx = this.state.players.findIndex(p => p.id === botId && p.isBot);
+    if (idx === -1) return 'Bot não encontrado';
+    this.state.players.splice(idx, 1);
+    return null;
   }
 
   reconnectPlayer(socketId: string, token: string): Player | null {

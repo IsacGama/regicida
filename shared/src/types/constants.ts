@@ -25,3 +25,31 @@ export const HOUSE_NAMES: Record<string, string> = {
   E: 'Halvern',
   F: 'Naghar',
 };
+
+/** AI bot personality identifiers */
+export const AI_PERSONALITIES = ['maestro', 'novato', 'traiceiro', 'agressor', 'calculista'] as const;
+export type AIPersonality = (typeof AI_PERSONALITIES)[number];
+
+/** Pool of generic thematic names — picked randomly, never reveals personality */
+export const BOT_NAME_POOL = [
+  'Lorde Thalvyn',
+  'Sombra de Erys',
+  'Vizir Corath',
+  'Arqueiro Kaell',
+  'Dama Seraphine',
+  'General Mordren',
+  'Mestre Aldric',
+  'Guardião Voss',
+  'Duquesa Elara',
+  'Cavaleiro Draven',
+  'Oráculo Maelis',
+  'Conde Vassar',
+  'Sacerdote Nyx',
+  'Barão Grimshaw',
+  'Princesa Lysara',
+  'Cruzado Fenrik',
+  'Embaixador Caius',
+  'Mercenário Rath',
+  'Regente Alarys',
+  'Sentinela Brynn',
+] as const;

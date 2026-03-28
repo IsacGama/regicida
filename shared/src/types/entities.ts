@@ -1,4 +1,4 @@
-import { HOUSES } from './constants';
+import { HOUSES, AIPersonality } from './constants';
 
 export type HouseId = (typeof HOUSES)[number]; // 'A' | 'B' | 'C' | 'D' | 'E' | 'F'
 
@@ -32,6 +32,8 @@ export interface Player {
   isEliminated: boolean;
   isConnected: boolean;
   actionsRemaining: number; // intrigue actions remaining this phase
+  isBot: boolean;
+  botPersonality?: AIPersonality;
 }
 
 export interface SuccessionEntry {

@@ -16,6 +16,43 @@ function randomCode(): string {
   return Array.from({ length: 5 }, () => chars[Math.floor(Math.random() * chars.length)]).join('');
 }
 
+const PLAYER_NAME_POOL = [
+  'Lorde Stark',
+  'Dama Ravenna',
+  'Cavaleiro Ash',
+  'Duquesa Isolde',
+  'Mestre Harkon',
+  'Princesa Yara',
+  'General Theron',
+  'Visconde Orion',
+  'Sacerdotisa Nyx',
+  'Barão Kellan',
+  'Arqueira Freya',
+  'Guardião Dante',
+  'Embaixador Vael',
+  'Condessa Lyris',
+  'Cruzado Aldren',
+  'Oráculo Selene',
+  'Mercenário Drake',
+  'Sentinela Rowan',
+  'Regente Cyrus',
+  'Sombra de Kael',
+  'Lorde Theron',
+  'Marquês Vaelin',
+  'Dama Aelara',
+  'Cavaleiro Bram',
+  'Mestre Corvyn',
+  'Princesa Elira',
+  'General Alaric',
+  'Duquesa Miriel',
+  'Barão Fenris',
+  'Sentinela Riven',
+];
+
+function randomPlayerName(): string {
+  return PLAYER_NAME_POOL[Math.floor(Math.random() * PLAYER_NAME_POOL.length)];
+}
+
 type ObjOption = { value: Objective | 'random'; icon: string; name: string; desc: string };
 
 const OBJECTIVE_OPTIONS: ObjOption[] = [
@@ -50,7 +87,7 @@ export function Lobby({ connected, reconnectToken, onTokenReceived }: LobbyProps
   const [tab, setTab] = useState<Tab>('create');
 
   // Shared across tabs
-  const [displayName, setDisplayName] = useState('');
+  const [displayName, setDisplayName] = useState(randomPlayerName);
 
   // Create tab
   const [createRoomName, setCreateRoomName] = useState('');
@@ -445,15 +482,25 @@ export function Lobby({ connected, reconnectToken, onTokenReceived }: LobbyProps
             <div className="lobby-name-row">
               <div className="form-group" style={{ marginBottom: 0 }}>
                 <label htmlFor="displayName">Seu nome</label>
-                <input
-                  id="displayName"
-                  type="text"
-                  className="input"
-                  placeholder="Ex: Lorde Stark"
-                  value={displayName}
-                  onChange={e => setDisplayName(e.target.value)}
-                  maxLength={24}
-                />
+                <div className="code-input-row">
+                  <input
+                    id="displayName"
+                    type="text"
+                    className="input"
+                    placeholder="Ex: Lorde Stark"
+                    value={displayName}
+                    onChange={e => setDisplayName(e.target.value)}
+                    maxLength={24}
+                  />
+                  <button
+                    className="btn-ghost"
+                    type="button"
+                    onClick={() => setDisplayName(randomPlayerName())}
+                    title="Gerar nome aleatório"
+                  >
+                    🎲
+                  </button>
+                </div>
               </div>
             </div>
 

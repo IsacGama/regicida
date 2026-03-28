@@ -9,9 +9,12 @@ import {
   PlayExpansionPayload,
   PlayIntriguePayload,
   VoteAssassinationPayload,
+  AddBotPayload,
+  RemoveBotPayload,
 } from '@regicida/shared';
 import { gameManager } from '../game/GameManager';
 import { emitAll, emitToPlayer } from './emitters';
+import { checkAndPlayBotTurn } from '../ai/AIManager';
 
 type TypedSocket = Socket<ClientToServerEvents, ServerToClientEvents>;
 type TypedServer = Server<ClientToServerEvents, ServerToClientEvents>;
@@ -165,6 +168,8 @@ export function initSocketServer(httpServer: HttpServer): TypedServer {
           message: 'A partida começou! Fase de Expansão.',
         });
         emitAll(io, game);
+        // Kick off AI turns if the first turn is a bot
+        checkAndPlayBotTurn(io, game);
       } catch (e) {
         console.error('[start_game]', e);
         socket.emit('error', { code: 'INTERNAL', message: 'Erro interno do servidor' });
@@ -204,6 +209,8 @@ export function initSocketServer(httpServer: HttpServer): TypedServer {
         }
 
         emitAll(io, game);
+        // Check if a bot should play next
+        checkAndPlayBotTurn(io, game);
       } catch (e) {
         console.error('[play_expansion]', e);
         socket.emit('error', { code: 'INTERNAL', message: 'Erro interno do servidor' });
@@ -250,6 +257,9 @@ export function initSocketServer(httpServer: HttpServer): TypedServer {
             finalState: {} as any,
           });
           gameManager.scheduleFinishedCleanup(payload.roomId);
+        } else {
+          // Check if a bot should play next
+          checkAndPlayBotTurn(io, game);
         }
       } catch (e) {
         console.error('[play_intrigue]', e);
@@ -282,6 +292,9 @@ export function initSocketServer(httpServer: HttpServer): TypedServer {
             finalState: {} as any,
           });
           gameManager.scheduleFinishedCleanup(payload.roomId);
+        } else {
+          // Trigger any remaining bot votes
+          checkAndPlayBotTurn(io, game);
         }
       } catch (e) {
         console.error('[vote_assassination]', e);
@@ -322,6 +335,57 @@ export function initSocketServer(httpServer: HttpServer): TypedServer {
         return;
       }
       emitAll(io, game);
+    });
+
+    // ── Add Bot (host only, LOBBY phase) ────────────────────────────────────
+    socket.on('add_bot', (payload: AddBotPayload) => {
+      try {
+        const game = gameManager.get(payload.roomId);
+        if (!game) {
+          socket.emit('error', { code: 'NO_ROOM', message: 'Sala não encontrada' });
+          return;
+        }
+        // Only host can add bots
+        if (game.state.players[0]?.id !== socket.id) {
+          socket.emit('error', { code: 'NOT_HOST', message: 'Apenas o anfitrião pode adicionar bots' });
+          return;
+        }
+        const result = game.addBot();
+        if (typeof result === 'string') {
+          socket.emit('error', { code: 'ADD_BOT_FAILED', message: result });
+          return;
+        }
+        console.log(`[socket] Bot ${result.displayName} added to ${payload.roomId}`);
+        emitAll(io, game);
+      } catch (e) {
+        console.error('[add_bot]', e);
+        socket.emit('error', { code: 'INTERNAL', message: 'Erro interno do servidor' });
+      }
+    });
+
+    // ── Remove Bot (host only, LOBBY phase) ─────────────────────────────────
+    socket.on('remove_bot', (payload: RemoveBotPayload) => {
+      try {
+        const game = gameManager.get(payload.roomId);
+        if (!game) {
+          socket.emit('error', { code: 'NO_ROOM', message: 'Sala não encontrada' });
+          return;
+        }
+        if (game.state.players[0]?.id !== socket.id) {
+          socket.emit('error', { code: 'NOT_HOST', message: 'Apenas o anfitrião pode remover bots' });
+          return;
+        }
+        const err = game.removeBot(payload.botPlayerId);
+        if (err) {
+          socket.emit('error', { code: 'REMOVE_BOT_FAILED', message: err });
+          return;
+        }
+        console.log(`[socket] Bot ${payload.botPlayerId} removed from ${payload.roomId}`);
+        emitAll(io, game);
+      } catch (e) {
+        console.error('[remove_bot]', e);
+        socket.emit('error', { code: 'INTERNAL', message: 'Erro interno do servidor' });
+      }
     });
 
     // ── Voice ────────────────────────────────────────────────────────────────

@@ -56,6 +56,7 @@ export interface PublicPlayer {
   isEliminated: boolean;
   isConnected: boolean;
   actionsRemaining: number;
+  isBot: boolean;
 }
 
 export interface ClientGameState {

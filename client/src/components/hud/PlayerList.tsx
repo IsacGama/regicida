@@ -28,6 +28,7 @@ export function PlayerList({ gameState }: PlayerListProps) {
               className={`conn-dot ${player.isConnected ? 'connected' : 'disconnected'}`}
             />
             <span className="player-name">
+              {player.isBot ? '🤖 ' : ''}
               {player.displayName}
               {isMe ? ' (você)' : ''}
             </span>

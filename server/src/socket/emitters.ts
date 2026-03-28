@@ -17,6 +17,7 @@ function projectState(state: ServerGameState, playerId: string): ClientGameState
       isEliminated: p.isEliminated,
       isConnected: p.isConnected,
       actionsRemaining: p.actionsRemaining,
+      isBot: p.isBot,
     }));
 
   const visibleTiles: [any, any, any] = [
@@ -70,7 +71,7 @@ export function emitAll(
 ): void {
   const { state } = game;
   for (const player of state.players) {
-    if (player.isNeutral || !player.isConnected) continue;
+    if (player.isNeutral || !player.isConnected || player.isBot) continue;
     const clientState = projectState(state, player.id);
     io.to(player.id).emit('game_state', clientState);
   }

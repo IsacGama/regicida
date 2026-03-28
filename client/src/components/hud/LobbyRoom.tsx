@@ -1,5 +1,11 @@
 import React, { useState } from 'react';
-import { ClientGameState, HOUSES, HOUSE_ASSET_NAMES, HOUSE_NAMES, Objective } from '@regicida/shared';
+import {
+  ClientGameState,
+  HOUSES,
+  HOUSE_ASSET_NAMES,
+  HOUSE_NAMES,
+  Objective,
+} from '@regicida/shared';
 import { socket } from '../../socket/socket';
 import '../../styles/lobby_room.css';
 
@@ -118,13 +124,35 @@ export function LobbyRoom({ gameState }: LobbyRoomProps) {
         <div className="lr-label">{players.length}/6 jogadores</div>
         <div className="lr-players">
           {players.map(p => (
-            <div key={p.id} className={`lr-player${!p.isConnected ? ' disconnected' : ''}`}>
+            <div key={p.id} className={`lr-player${!p.isConnected ? ' disconnected' : ''}${p.isBot ? ' lr-player-bot' : ''}`}>
               <span className="lr-player-dot" />
-              <span className="lr-player-name">{p.displayName}</span>
-              {p.id === players[0]?.id && <span className="lr-host-badge">anfitrião</span>}
+              <span className="lr-player-name">
+                {p.isBot ? '🤖 ' : ''}{p.displayName}
+              </span>
+              {p.id === players[0]?.id && !p.isBot && <span className="lr-host-badge">anfitrião</span>}
+              {p.isBot && <span className="lr-bot-badge">bot</span>}
+              {isHost && p.isBot && (
+                <button
+                  className="lr-remove-bot-btn"
+                  onClick={() => socket.emit('remove_bot', { roomId, botPlayerId: p.id })}
+                  title="Remover bot"
+                >
+                  ✕
+                </button>
+              )}
             </div>
           ))}
         </div>
+
+        {/* Add bot (host only) */}
+        {isHost && players.length < 6 && (
+          <button
+            className="lr-add-bot-btn"
+            onClick={() => socket.emit('add_bot', { roomId })}
+          >
+            🤖 Adicionar Bot
+          </button>
+        )}
       </div>
 
       {isHost && (

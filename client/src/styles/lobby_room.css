@@ -288,3 +288,79 @@
   padding: 6px 0;
   border-top: 1px solid var(--border-color);
 }
+
+/* ── Bot management ──────────────────────────────────────────────────────── */
+
+.lr-player-bot {
+  border-color: rgba(100, 120, 200, 0.25);
+  background: rgba(100, 120, 200, 0.06);
+}
+
+.lr-bot-badge {
+  font-size: 9px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(100, 120, 200, 0.15);
+  border: 1px solid rgba(100, 120, 200, 0.3);
+  color: #8b9cf7;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.lr-remove-bot-btn {
+  background: none;
+  border: none;
+  color: var(--text-secondary);
+  cursor: pointer;
+  font-size: 12px;
+  padding: 0 2px;
+  line-height: 1;
+  flex-shrink: 0;
+  opacity: 0.5;
+  transition: opacity 0.15s, color 0.15s;
+}
+
+.lr-remove-bot-btn:hover {
+  opacity: 1;
+  color: #f87171;
+}
+
+.lr-add-bot {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.lr-bot-select {
+  flex: 1;
+  font-size: 12px;
+  padding: 5px 8px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.lr-bot-select:focus {
+  outline: none;
+  border-color: var(--border-accent);
+}
+
+.lr-add-bot-btn {
+  font-size: 11px;
+  padding: 5px 10px;
+  border: 1px solid rgba(100, 120, 200, 0.3);
+  border-radius: var(--radius);
+  background: rgba(100, 120, 200, 0.1);
+  color: #8b9cf7;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.lr-add-bot-btn:hover {
+  background: rgba(100, 120, 200, 0.2);
+  border-color: rgba(100, 120, 200, 0.5);
+}
+

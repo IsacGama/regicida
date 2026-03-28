@@ -333,6 +333,12 @@
   font-size: 11px;
 }
 
+.bot-personality-badge {
+  font-size: 10px;
+  margin-left: 2px;
+  opacity: 0.7;
+}
+
 .btn-start {
   white-space: nowrap;
   padding: 6px 20px;

@@ -41,6 +41,15 @@ export interface VoteAssassinationPayload {
   targetPlayerId: string; // or 'neutral'
 }
 
+export interface AddBotPayload {
+  roomId: string;
+}
+
+export interface RemoveBotPayload {
+  roomId: string;
+  botPlayerId: string;
+}
+
 // ── Server → Client ──────────────────────────────────────────────────────────
 
 export interface ErrorPayload {
@@ -123,4 +132,6 @@ export interface ClientToServerEvents {
   voice_join: (payload: { roomId: string }) => void;
   voice_leave: (payload: { roomId: string }) => void;
   voice_signal: (payload: VoiceSignalPayload) => void;
+  add_bot: (payload: AddBotPayload) => void;
+  remove_bot: (payload: RemoveBotPayload) => void;
 }
