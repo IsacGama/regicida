@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { ClientGameState } from '@regicida/shared';
+import { HOUSE_NAMES, HOUSE_ASSET_NAMES } from '@regicida/shared';
 import { socket } from '../../socket/socket';
 import '../../styles/phases.css';
 
@@ -112,15 +113,37 @@ function ResultScreen({ gameState }: { gameState: ClientGameState }) {
 
       {gameState.coronationResult && (
         <div className="final-scores">
-          <h4>Pontuação final (Casa Regente: Casa {gameState.coronationResult.rulingHouse}):</h4>
+          <h4>
+            Pontuação final (Regente: Casa {HOUSE_NAMES[gameState.coronationResult.rulingHouse] || gameState.coronationResult.rulingHouse})
+          </h4>
           {Object.entries(gameState.coronationResult.scores)
             .sort(([, a], [, b]) => b - a)
-            .map(([house, score]) => (
-              <div key={house} className="score-line">
-                <span className={`house-badge house-${house.toLowerCase()}`}>{house}</span>
-                <span>{score} pts</span>
-              </div>
-            ))}
+            .map(([house, score]) => {
+              const owner = gameState.players.find(p => p.house === house);
+              const ownerName = owner ? owner.displayName : 'Casa Neutra';
+              const receivedVotes = result.votes.filter(v => 
+                v.targetPlayerId === (owner ? owner.id : 'neutral')
+              ).length;
+              const crestImg = `/assets/houses/${HOUSE_ASSET_NAMES[house] || house.toLowerCase()}_house.png`;
+
+              return (
+                <div key={house} className="score-line">
+                  <div className="score-house-info">
+                    <img className="score-crest" src={crestImg} alt={`Casa ${house}`} />
+                    <div className="score-names">
+                      <span className="score-house-name">Casa {HOUSE_NAMES[house] || house}</span>
+                      <span className="score-player-name">{ownerName}</span>
+                    </div>
+                  </div>
+                  <div className="score-stats">
+                    <span className="score-pts">{score} pts</span>
+                    {receivedVotes > 0 && (
+                      <span className="score-votes">({receivedVotes} {receivedVotes === 1 ? 'voto' : 'votos'})</span>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
         </div>
       )}
     </div>

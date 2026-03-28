@@ -463,6 +463,61 @@
 .score-line {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 10px;
-  font-size: 13px;
+  padding: 8px 10px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius);
+  margin-bottom: 4px;
+}
+
+.score-house-info {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.score-crest {
+  width: 32px;
+  height: 32px;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 4px rgba(0,0,0,0.4));
+}
+
+.score-names {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.score-house-name {
+  font-family: 'Cinzel', serif;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.score-player-name {
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.score-stats {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.score-pts {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-accent);
+}
+
+.score-votes {
+  font-size: 11px;
+  color: var(--danger);
+  font-style: italic;
 }

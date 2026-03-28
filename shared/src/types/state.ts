@@ -58,6 +58,7 @@ export interface PublicPlayer {
   isConnected: boolean;
   actionsRemaining: number;
   isBot: boolean;
+  house?: HouseId; // Only revealed when phase === 'FINISHED'
 }
 
 export interface ClientGameState {

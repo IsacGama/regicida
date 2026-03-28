@@ -18,6 +18,7 @@ function projectState(state: ServerGameState, playerId: string): ClientGameState
       isConnected: p.isConnected,
       actionsRemaining: p.actionsRemaining,
       isBot: p.isBot,
+      house: state.phase === 'FINISHED' ? p.house : undefined,
     }));
 
   const visibleTiles: [any, any, any] = [
