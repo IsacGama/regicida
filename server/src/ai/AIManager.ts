@@ -125,54 +125,28 @@ function playBotIntrigue(io: TypedServer, game: GameInstance, botId: string): vo
 
   const strategy = getStrategy(botId, bot.botPersonality);
 
-  // Bot needs to play all its remaining actions
-  const playOneAction = () => {
-    if (game.state.currentTurnPlayerId !== botId) {
-      // Turn moved to someone else, possibly a phase change
-      emitAll(io, game);
-      handlePhaseTransitions(io, game);
-      checkAndPlayBotTurn(io, game);
-      return;
-    }
+  if (game.state.currentTurnPlayerId !== botId) return;
+  if (bot.actionsRemaining <= 0) return;
 
-    const currentBot = game.getPlayer(botId);
-    if (!currentBot || currentBot.actionsRemaining <= 0) {
-      checkAndPlayBotTurn(io, game);
-      return;
-    }
+  const action = strategy.chooseIntrigueAction(game.state, bot.house);
+  const phaseBefore = game.state.phase;
+  const err = game.playIntrigue(botId, action);
 
-    const action = strategy.chooseIntrigueAction(game.state, bot.house);
-    const phaseBefore = game.state.phase;
-    const err = game.playIntrigue(botId, action);
+  if (err) {
+    console.warn(`[AI] Intrigue rejected for ${bot.displayName}: ${err}`);
+    return;
+  }
 
-    if (err) {
-      console.warn(`[AI] Intrigue rejected for ${bot.displayName}: ${err}`);
-      return;
-    }
+  console.log(`[AI] ${bot.displayName} intrigue: swap (${action.posA})\u2194(${action.posB}), flip (${action.flipPos})`);
 
-    console.log(`[AI] ${bot.displayName} intrigue: swap (${action.posA})↔(${action.posB}), flip (${action.flipPos})`);
+  emitAll(io, game);
 
-    emitAll(io, game);
+  if (game.state.phase !== phaseBefore) {
+    handlePhaseTransitions(io, game);
+  }
 
-    if (game.state.phase !== phaseBefore) {
-      handlePhaseTransitions(io, game);
-      checkAndPlayBotTurn(io, game);
-      return;
-    }
-
-    // If bot still has actions, schedule next one
-    if (game.state.currentTurnPlayerId === botId) {
-      const nextBot = game.getPlayer(botId);
-      if (nextBot && nextBot.actionsRemaining > 0) {
-        setTimeout(playOneAction, getDelay(bot.botPersonality) * 0.6);
-        return;
-      }
-    }
-
-    checkAndPlayBotTurn(io, game);
-  };
-
-  playOneAction();
+  // Check if next turn is also a bot
+  checkAndPlayBotTurn(io, game);
 }
 
 function handlePhaseTransitions(io: TypedServer, game: GameInstance): void {

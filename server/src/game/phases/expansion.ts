@@ -78,11 +78,13 @@ function advanceTurn(state: ServerGameState): void {
 
 function startIntriguePhase(state: ServerGameState): void {
   state.phase = 'INTRIGUE';
+  state.intrigueRound = 1;
   state.turnIndex = 0;
   state.currentTurnPlayerId = state.turnOrder[0];
+  // Round-robin: 1 action per player per round
   state.players
     .filter(p => !p.isNeutral && !p.isEliminated)
     .forEach(p => {
-      p.actionsRemaining = 3;
+      p.actionsRemaining = 1;
     });
 }

@@ -55,13 +55,14 @@ function projectState(state: ServerGameState, playerId: string): ClientGameState
     successionLine: state.successionLine,
     currentTurnPlayerId: state.currentTurnPlayerId,
     turnOrder: state.turnOrder,
-    regentPlayerId: state.phase === 'FINISHED' || state.phase === 'ASSASSINATION'
+    regentPlayerId: state.phase === 'FINISHED'
       ? state.regentPlayerId
-      : null, // hide regent until coronation
+      : null, // hide regent until game ends
     myActionsRemaining: player?.actionsRemaining ?? 0,
     hasVoted,
     coronationResult: state.coronationResult,
     assassinationResult,
+    intrigueRound: state.intrigueRound,
   };
 }
 

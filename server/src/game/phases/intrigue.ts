@@ -70,6 +70,7 @@ export function applyIntrigue(
 function advanceIntrigueTurn(state: ServerGameState): void {
   state.turnIndex++;
 
+  // Find next eligible player in this round
   while (state.turnIndex < state.turnOrder.length) {
     const pid = state.turnOrder[state.turnIndex];
     const p = state.players.find(pl => pl.id === pid);
@@ -78,10 +79,43 @@ function advanceIntrigueTurn(state: ServerGameState): void {
   }
 
   if (state.turnIndex >= state.turnOrder.length) {
-    state.phase = 'CORONATION';
-    state.currentTurnPlayerId = null;
-    return;
+    // All players have had their turn this round
+    if (state.intrigueRound >= 3) {
+      // All 3 rounds done → move to coronation
+      state.phase = 'CORONATION';
+      state.currentTurnPlayerId = null;
+      return;
+    }
+
+    // Start next round
+    state.intrigueRound++;
+    state.turnIndex = 0;
+
+    // Reset actions for all active players
+    state.players
+      .filter(p => !p.isNeutral && !p.isEliminated)
+      .forEach(p => {
+        p.actionsRemaining = 1;
+      });
+
+    // Find first eligible player in new round
+    while (state.turnIndex < state.turnOrder.length) {
+      const pid = state.turnOrder[state.turnIndex];
+      const p = state.players.find(pl => pl.id === pid);
+      if (p && !p.isEliminated && !p.isNeutral) break;
+      state.turnIndex++;
+    }
+
+    if (state.turnIndex >= state.turnOrder.length) {
+      // Edge case: no eligible players
+      state.phase = 'CORONATION';
+      state.currentTurnPlayerId = null;
+      return;
+    }
   }
 
   state.currentTurnPlayerId = state.turnOrder[state.turnIndex];
+  // Ensure current player has 1 action
+  const currentPlayer = state.players.find(p => p.id === state.currentTurnPlayerId);
+  if (currentPlayer) currentPlayer.actionsRemaining = 1;
 }

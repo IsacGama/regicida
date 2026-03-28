@@ -178,6 +178,12 @@ export function GameBoard({ gameState, selectedPile, onPileUsed }: BoardProps) {
         setIntrigueStep('select_b');
 
       } else if (intrigueStep === 'select_b') {
+        // Undo: clicking posA again deselects
+        if (posA && row === posA[0] && col === posA[1]) {
+          setPosA(null);
+          setIntrigueStep('select_a');
+          return;
+        }
         if (!tile || tile.darkSideUsed) return;
         if (!posA || !isOrthAdjacent(posA, [row, col])) return;
         setPosB([row, col]);
@@ -185,6 +191,12 @@ export function GameBoard({ gameState, selectedPile, onPileUsed }: BoardProps) {
 
       } else if (intrigueStep === 'select_flip') {
         if (!posA || !posB) return;
+        // Undo: clicking posB again goes back to select_b
+        if (row === posB[0] && col === posB[1]) {
+          setPosB(null);
+          setIntrigueStep('select_b');
+          return;
+        }
         const isA = row === posA[0] && col === posA[1];
         const isB = row === posB[0] && col === posB[1];
         if (!isA && !isB) return;
@@ -256,6 +268,39 @@ export function GameBoard({ gameState, selectedPile, onPileUsed }: BoardProps) {
 
   return (
     <div className="board-container">
+      {/* Intrigue prompt bar */}
+      {gameState.phase === 'INTRIGUE' && isMyTurn && (
+        <div className="intrigue-prompt">
+          <span className="intrigue-round-badge">Rodada {gameState.intrigueRound}/3</span>
+          <span className="intrigue-step-text">
+            {intrigueStep === 'select_a' && '① Escolha uma peça para trocar'}
+            {intrigueStep === 'select_b' && '② Escolha uma peça adjacente'}
+            {intrigueStep === 'select_flip' && '③ Qual das duas deseja virar? (após a troca)'}
+          </span>
+          {intrigueStep !== 'select_a' && (
+            <button
+              className="intrigue-undo-btn"
+              onClick={() => {
+                if (intrigueStep === 'select_flip') {
+                  setPosB(null);
+                  setIntrigueStep('select_b');
+                } else {
+                  setPosA(null);
+                  setIntrigueStep('select_a');
+                }
+              }}
+            >
+              ↩ Voltar
+            </button>
+          )}
+        </div>
+      )}
+      {gameState.phase === 'INTRIGUE' && !isMyTurn && (
+        <div className="intrigue-prompt intrigue-prompt-wait">
+          <span className="intrigue-round-badge">Rodada {gameState.intrigueRound}/3</span>
+          <span className="intrigue-step-text">Aguardando outro jogador...</span>
+        </div>
+      )}
       <div className="board-with-track">
         <div
           className="board-grid"

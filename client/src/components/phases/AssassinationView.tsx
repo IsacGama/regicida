@@ -30,19 +30,6 @@ export function AssassinationView({ gameState }: { gameState: ClientGameState })
     <div className="phase-panel assassination-panel">
       <h2 className="phase-title">Fase de Assassinato</h2>
 
-      {gameState.regentPlayerId && (
-        <div className="regent-reveal">
-          <span className="crown-icon">♛</span>
-          <span>
-            Casa Regente:{' '}
-            <strong>
-              {gameState.players.find(p => p.id === gameState.regentPlayerId)?.displayName ??
-                'Desconhecido'}
-            </strong>
-          </span>
-        </div>
-      )}
-
       {hasVoted ? (
         <p className="voted-msg">Voto registrado. Aguardando outros jogadores...</p>
       ) : (

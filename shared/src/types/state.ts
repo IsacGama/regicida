@@ -47,6 +47,7 @@ export interface ServerGameState {
   votes: VoteRecord[];
   coronationResult: CoronationResult | null;
   assassinationResult: AssassinationResult | null;
+  intrigueRound: number; // 1-3, tracks round-robin progress
 }
 
 // Per-player projection — secret fields stripped, personal secrets injected
@@ -79,4 +80,5 @@ export interface ClientGameState {
   hasVoted: boolean;
   coronationResult: CoronationResult | null;
   assassinationResult: AssassinationResult | null; // null until phase resolves
+  intrigueRound: number; // 1-3 during intrigue, 0 otherwise
 }

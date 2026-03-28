@@ -63,6 +63,7 @@ export class GameInstance {
       votes: [],
       coronationResult: null,
       assassinationResult: null,
+      intrigueRound: 0,
     };
   }
 
