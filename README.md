@@ -221,7 +221,7 @@ Crie um arquivo `.env` na pasta `server/` se precisar sobrescrever as portas pad
 PORT=3001
 ```
 
-No cliente, o servidor é detectado automaticamente em desenvolvimento. Para produção, configure em `client/.env`:
+No cliente, o servidor é detectado automaticamente (mesma origem) por padrão. Só defina `VITE_SERVER_URL` se frontend e backend estiverem em domínios/hosts diferentes:
 
 ```env
 # client/.env
@@ -328,7 +328,7 @@ Isso compila na ordem:
 
 1. `shared` → `shared/dist/`
 2. `server` → `server/dist/`
-3. `client` → `client/dist/` (bundle estático para servir via CDN ou nginx)
+3. `client` → `client/dist/` (bundle estático servido pelo próprio Express)
 
 Para rodar o servidor em produção:
 
@@ -337,6 +337,64 @@ node server/dist/index.js
 ```
 
 O servidor Express também serve arquivos estáticos ou você pode configurar nginx/Caddy para servir o `client/dist/` e fazer proxy do Socket.IO para o Node.
+
+### Deploy com Docker (imagem única: server + client)
+
+O projeto inclui `Dockerfile` multi-stage e `docker-compose.yml` na raiz.
+
+Arquitetura em produção:
+
+- A imagem `regicida` contém **backend + frontend buildado**.
+- O Node/Express escuta internamente na porta `3001` (não publicada externamente).
+- O Caddy é o único ponto de entrada público (`80/443`) e faz proxy para `regicida:3001`.
+- Frontend e backend ficam na **mesma origem** (incluindo Socket.IO), então não precisa expor `3000` em produção.
+
+Configurar domínio (opcional):
+
+1. Copie `.env.example` para `.env`
+2. Defina `DOMAIN=seu-dominio.com`
+
+Build da imagem:
+
+```bash
+npm run docker:build
+```
+
+Subir o container:
+
+```bash
+npm run docker:up
+```
+
+Parar/remover:
+
+```bash
+npm run docker:down
+```
+
+Após subir, acesse:
+
+- Local: `http://localhost`
+- Com domínio: `https://seu-dominio.com`
+
+### Deploy no EasyPanel (Traefik externo)
+
+Se o EasyPanel já gerencia domínio/HTTPS via Traefik, **não use o Caddy interno**.
+
+Use o arquivo `docker-compose.easypanel.yml`, que sobe apenas o serviço `regicida` na porta interna `3001`.
+
+Passos:
+
+1. No EasyPanel, use o compose `docker-compose.easypanel.yml`.
+2. Configure o domínio na UI do EasyPanel.
+3. Defina a porta do app como `3001`.
+
+Scripts locais equivalentes:
+
+```bash
+npm run docker:up:easypanel
+npm run docker:down:easypanel
+```
 
 ---
 

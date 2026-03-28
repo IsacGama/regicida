@@ -3,8 +3,7 @@ import { ServerToClientEvents, ClientToServerEvents } from '@regicida/shared';
 
 export type AppSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
 
-const SERVER_URL =
-  import.meta.env.VITE_SERVER_URL ?? 'http://localhost:3001';
+const SERVER_URL = import.meta.env.VITE_SERVER_URL;
 
 export const socket: AppSocket = io(SERVER_URL, {
   autoConnect: false,
