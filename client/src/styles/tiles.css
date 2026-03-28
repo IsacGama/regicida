@@ -29,24 +29,6 @@
               box-shadow 0.18s ease;
 }
 
-/* Overlay escuro sobre o conteúdo da ficha virada */
-.ally-tile.dark .tile-face {
-  opacity: 0.45;
-  filter: grayscale(60%);
-}
-
-/* Indicador de "lado escuro" no canto */
-.ally-tile.dark::after {
-  content: '☽';
-  position: absolute;
-  top: 2px;
-  right: 3px;
-  font-size: clamp(6px, 1vw, 10px);
-  color: #8888cc;
-  line-height: 1;
-  pointer-events: none;
-}
-
 /* 3D hover lift on interactive tiles (only non-animating) */
 .board-cell.interactive .ally-tile:not(.tile-entering):not(.tile-swapping):not(.tile-flipping) {
   transition: transform 0.18s cubic-bezier(0.25, 1, 0.5, 1),
@@ -109,16 +91,6 @@
   user-select: none;
   z-index: 1;
   filter: drop-shadow(0 2px 6px rgba(0,0,0,0.6));
-}
-
-/* Dark face — dim only the bg image, keep crest visible */
-.ally-tile.dark .tile-bg-img {
-  opacity: 0.5;
-  filter: grayscale(60%) brightness(0.6);
-}
-
-.ally-tile.dark .tile-crest-img {
-  filter: drop-shadow(0 2px 6px rgba(0,0,0,0.8)) brightness(0.75) grayscale(30%);
 }
 
 /* Small variant para pile strip */

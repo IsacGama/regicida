@@ -71,11 +71,7 @@ export function AssassinationView({ gameState }: { gameState: ClientGameState })
 function ResultScreen({ gameState }: { gameState: ClientGameState }) {
   const result = gameState.assassinationResult!;
 
-  const winners = result.winnerIds.length > 0
-    ? result.winnerIds
-        .map(id => gameState.players.find(p => p.id === id)?.displayName ?? 'Desconhecido')
-        .join(', ')
-    : 'Ninguém (Todos perderam!)';
+  const hasWinners = result.winnerIds.length > 0;
 
   return (
     <div className="phase-panel result-panel">
@@ -93,7 +89,29 @@ function ResultScreen({ gameState }: { gameState: ClientGameState }) {
             <h3>O Regente foi assassinado!</h3>
           </>
         )}
-        <p className="winners-label">Vencedor(es): <strong>{winners}</strong></p>
+        <div className="winners-label">Vencedor(es):</div>
+        {hasWinners ? (
+          <div className="winners-list">
+            {result.winnerIds.map(id => {
+              const player = gameState.players.find(p => p.id === id);
+              if (!player || !player.house) return null;
+              const crestImg = `/assets/houses/${HOUSE_ASSET_NAMES[player.house] || player.house.toLowerCase()}_house.png`;
+              return (
+                <div key={id} className="winner-badge">
+                  <img src={crestImg} alt={`Casa ${player.house}`} className="winner-crest" />
+                  <div className="winner-details">
+                    <span className="winner-house-name">Casa {HOUSE_NAMES[player.house] || player.house}</span>
+                    <span className="winner-player-name">{player.displayName}</span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="winners-list">
+            <strong>Ninguém (Todos perderam!)</strong>
+          </div>
+        )}
       </div>
 
       <div className="vote-reveal">

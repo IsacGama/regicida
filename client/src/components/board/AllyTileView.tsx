@@ -53,9 +53,7 @@ export function AllyTileView({ tile, small = false, animType, swapOffset }: Ally
     <div className={classes} style={style}>
       <div className="tile-face">
         <img className="tile-bg-img" src={tileImg} alt="" draggable={false} />
-        {!isDark && (
-          <img className="tile-crest-img" src={crestImg} alt={houseName} draggable={false} />
-        )}
+        <img className="tile-crest-img" src={crestImg} alt={houseName} draggable={false} />
       </div>
     </div>
   );
