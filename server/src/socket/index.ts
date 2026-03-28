@@ -312,6 +312,18 @@ export function initSocketServer(httpServer: HttpServer): TypedServer {
       }
     });
 
+    // ── Change Objective (host only, LOBBY phase) ────────────────────────────
+    socket.on('change_objective', ({ roomId, objective }) => {
+      const game = gameManager.get(roomId);
+      if (!game) return;
+      const err = game.changeObjective(socket.id, objective);
+      if (err) {
+        socket.emit('error', { code: 'CHANGE_OBJ_FAILED', message: err });
+        return;
+      }
+      emitAll(io, game);
+    });
+
     // ── Voice ────────────────────────────────────────────────────────────────
     socket.on('voice_join', ({ roomId }) => {
       const game = gameManager.get(roomId);

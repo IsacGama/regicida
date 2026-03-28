@@ -58,61 +58,68 @@
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55), 0 2px 6px rgba(0, 0, 0, 0.3);
 }
 
+/* Light / dark face — remove solid color bg, the image fills it */
+.ally-tile.light {
+  background: transparent;
+  border: none;
+}
+
+.ally-tile.dark {
+  background: transparent;
+  border: none;
+}
+
+/* Top color stripe still marks the house */
+.ally-tile.light.house-a { box-shadow: inset 0 3px 0 var(--house-a); }
+.ally-tile.light.house-b { box-shadow: inset 0 3px 0 var(--house-b); }
+.ally-tile.light.house-c { box-shadow: inset 0 3px 0 var(--house-c); }
+.ally-tile.light.house-d { box-shadow: inset 0 3px 0 var(--house-d); }
+.ally-tile.light.house-e { box-shadow: inset 0 3px 0 var(--house-e); }
+.ally-tile.light.house-f { box-shadow: inset 0 3px 0 var(--house-f); }
+
 /* ── Tile Face ───────────────────────────────────────────────────── */
 .tile-face {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
+  position: relative;
   width: 100%;
   height: 100%;
-  gap: 2px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
-.tile-art-placeholder {
-  width: 60%;
-  aspect-ratio: 1;
+/* Background tile image fills the entire cell */
+.tile-bg-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
   border-radius: 2px;
-  background: rgba(0, 0, 0, 0.12);
+  pointer-events: none;
+  user-select: none;
 }
 
-.tile-house-label {
-  font-family: 'Cinzel', serif;
-  font-size: clamp(8px, 1.5vw, 14px);
-  font-weight: 700;
-  line-height: 1;
+/* House crest centered on top of the tile bg */
+.tile-crest-img {
+  position: relative;
+  width: 85%;
+  height: 85%;
+  object-fit: contain;
+  pointer-events: none;
+  user-select: none;
+  z-index: 1;
+  filter: drop-shadow(0 2px 6px rgba(0,0,0,0.6));
 }
 
-/* House color on light tiles */
-.ally-tile.light.house-a .tile-house-label { color: var(--house-a); }
-.ally-tile.light.house-b .tile-house-label { color: var(--house-b); }
-.ally-tile.light.house-c .tile-house-label { color: var(--house-c); }
-.ally-tile.light.house-d .tile-house-label { color: var(--house-d); }
-.ally-tile.light.house-e .tile-house-label { color: var(--house-e); }
-.ally-tile.light.house-f .tile-house-label { color: var(--house-f); }
+/* Dark face — dim only the bg image, keep crest visible */
+.ally-tile.dark .tile-bg-img {
+  opacity: 0.5;
+  filter: grayscale(60%) brightness(0.6);
+}
 
-/* House color on dark tiles — apagado */
-.ally-tile.dark.house-a .tile-house-label { color: color-mix(in srgb, var(--house-a) 50%, #555); }
-.ally-tile.dark.house-b .tile-house-label { color: color-mix(in srgb, var(--house-b) 50%, #555); }
-.ally-tile.dark.house-c .tile-house-label { color: color-mix(in srgb, var(--house-c) 50%, #555); }
-.ally-tile.dark.house-d .tile-house-label { color: color-mix(in srgb, var(--house-d) 50%, #555); }
-.ally-tile.dark.house-e .tile-house-label { color: color-mix(in srgb, var(--house-e) 50%, #555); }
-.ally-tile.dark.house-f .tile-house-label { color: color-mix(in srgb, var(--house-f) 50%, #555); }
-
-/* Top color stripe */
-.ally-tile.light.house-a { border-top: 3px solid var(--house-a); }
-.ally-tile.light.house-b { border-top: 3px solid var(--house-b); }
-.ally-tile.light.house-c { border-top: 3px solid var(--house-c); }
-.ally-tile.light.house-d { border-top: 3px solid var(--house-d); }
-.ally-tile.light.house-e { border-top: 3px solid var(--house-e); }
-.ally-tile.light.house-f { border-top: 3px solid var(--house-f); }
-
-.ally-tile.dark.house-a { border-top: 3px solid color-mix(in srgb, var(--house-a) 35%, #333); }
-.ally-tile.dark.house-b { border-top: 3px solid color-mix(in srgb, var(--house-b) 35%, #333); }
-.ally-tile.dark.house-c { border-top: 3px solid color-mix(in srgb, var(--house-c) 35%, #333); }
-.ally-tile.dark.house-d { border-top: 3px solid color-mix(in srgb, var(--house-d) 35%, #333); }
-.ally-tile.dark.house-e { border-top: 3px solid color-mix(in srgb, var(--house-e) 35%, #333); }
-.ally-tile.dark.house-f { border-top: 3px solid color-mix(in srgb, var(--house-f) 35%, #333); }
+.ally-tile.dark .tile-crest-img {
+  filter: drop-shadow(0 2px 6px rgba(0,0,0,0.8)) brightness(0.75) grayscale(30%);
+}
 
 /* Small variant para pile strip */
 .ally-tile.small {
@@ -120,12 +127,9 @@
   height: 56px;
 }
 
-.ally-tile.small .tile-art-placeholder {
-  display: none;
-}
-
-.ally-tile.small .tile-house-label {
-  font-size: 16px;
+.ally-tile.small .tile-crest-img {
+  width: 78%;
+  height: 78%;
 }
 
 /* ════════════════════════════════════════════════════════════════════

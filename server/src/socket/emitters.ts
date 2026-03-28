@@ -7,6 +7,7 @@ import { GameInstance } from '../game/GameInstance';
 function projectState(state: ServerGameState, playerId: string): ClientGameState {
   const player = state.players.find(p => p.id === playerId);
   const myHouse = player?.house ?? 'A';
+  const isHost = state.players.filter(p => !p.isNeutral)[0]?.id === playerId;
 
   const publicPlayers: PublicPlayer[] = state.players
     .filter(p => !p.isNeutral)
@@ -22,6 +23,12 @@ function projectState(state: ServerGameState, playerId: string): ClientGameState
     state.piles[0]?.visibleTile ?? null,
     state.piles[1]?.visibleTile ?? null,
     state.piles[2]?.visibleTile ?? null,
+  ];
+
+  const pileCounts: [number, number, number] = [
+    state.piles[0]?.faceDownTiles.length ?? 0,
+    state.piles[1]?.faceDownTiles.length ?? 0,
+    state.piles[2]?.faceDownTiles.length ?? 0,
   ];
 
   const hasVoted = state.votes.some(v => v.voterId === playerId);
@@ -40,7 +47,10 @@ function projectState(state: ServerGameState, playerId: string): ClientGameState
     myHouse,
     board: state.board,
     visibleTiles,
+    pileCounts,
     objective: state.objective,
+    selectedObjective: state.selectedObjective,
+    isHost,
     successionLine: state.successionLine,
     currentTurnPlayerId: state.currentTurnPlayerId,
     turnOrder: state.turnOrder,

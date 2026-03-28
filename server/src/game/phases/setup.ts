@@ -19,7 +19,7 @@ function shuffle<T>(arr: T[]): T[] {
   return a;
 }
 
-function pickObjective(): ServerGameState['objective'] {
+export function pickObjective(): ServerGameState['objective'] {
   const objectives: ServerGameState['objective'][] = [
     'center_control',
     'outer_border',

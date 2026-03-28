@@ -212,11 +212,14 @@ html, body {
 /* ── Lobby ──────────────────────────────────────────────────────── */
 .lobby {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: center;
   min-height: 100vh;
-  padding: 20px;
+  padding: 40px 20px;
   background: radial-gradient(ellipse at center, #1a1a2e 0%, #0d0d1a 100%);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-color) transparent;
 }
 
 .lobby-card {
@@ -227,10 +230,11 @@ html, body {
   border-radius: var(--radius-lg);
   padding: 36px 40px 32px;
   box-shadow: var(--shadow-lg);
+  margin: auto 0;
 }
 
 .lobby-card.wide {
-  max-width: 680px;
+  max-width: 780px;
 }
 
 .lobby-header {
@@ -596,37 +600,96 @@ html, body {
   margin-bottom: 14px;
 }
 
-.create-col-right .form-group:first-child {
-  margin-top: 0;
+/* ── Objective image grid (create tab right column) ─────────────── */
+.objective-img-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
 }
 
-/* Objective selector fills right column — single column, compact */
-.create-col-right .objective-selector {
+.obj-img-option {
+  position: relative;
   display: flex;
   flex-direction: column;
-  gap: 5px;
-  margin-bottom: 0;
+  border: 2px solid var(--border-color);
+  border-radius: var(--radius);
+  overflow: hidden;
+  cursor: pointer;
+  padding: 0;
+  background: none;
+  transition: border-color 0.15s, transform 0.12s;
+  aspect-ratio: 3/2;
 }
 
-.create-col-right .obj-option {
-  flex-direction: row;
+.obj-img-option:hover {
+  border-color: var(--text-secondary);
+  transform: scale(1.03);
+  z-index: 1;
+}
+
+.obj-img-option.selected {
+  border-color: var(--border-accent);
+  box-shadow: 0 0 0 1px var(--border-accent), 0 0 12px rgba(212,160,23,0.3);
+}
+
+.obj-img-option img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+/* Random — 2×2 grid of all 4 boards */
+.obj-img-random {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  width: 100%;
+  height: 100%;
+}
+
+.obj-img-random img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.obj-img-label {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  font-size: 10px;
+  font-weight: 600;
+  text-align: center;
+  color: #fff;
+  background: rgba(0,0,0,0.6);
+  padding: 3px 0;
+  font-family: inherit;
+  text-shadow: 0 1px 2px rgba(0,0,0,0.9);
+  letter-spacing: 0.3px;
+}
+
+/* ── Objective thumbnail in room list (browse tab) ──────────────── */
+.room-obj-thumb {
+  display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 7px 10px;
-}
-
-.create-col-right .obj-icon {
-  font-size: 14px;
+  gap: 4px;
   flex-shrink: 0;
 }
 
-.create-col-right .obj-desc {
-  display: none;
+.room-obj-thumb img {
+  width: 32px;
+  height: 22px;
+  object-fit: cover;
+  border-radius: 3px;
+  border: 1px solid var(--border-color);
+  display: block;
 }
 
-.create-col-right .obj-option.selected .obj-desc,
-.create-col-right .obj-option:hover .obj-desc {
-  display: block;
+.room-obj-thumb span {
+  font-size: 10px;
+  color: var(--text-secondary);
+  white-space: nowrap;
 }
 
 /* ── Objective Selector ─────────────────────────────────────────── */

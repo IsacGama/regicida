@@ -26,15 +26,13 @@ const OBJECTIVE_OPTIONS: ObjOption[] = [
   { value: 'most_dispersion', icon: '⁞',  name: 'Mais Dispersão',    desc: 'Mais grupos separados' },
 ];
 
-function objShortLabel(obj: Objective | 'random'): string {
-  switch (obj) {
-    case 'random':          return '🎲';
-    case 'center_control':  return 'Centro';
-    case 'outer_border':    return 'Bordas';
-    case 'largest_group':   return 'Grupo';
-    case 'most_dispersion': return 'Dispers.';
-  }
-}
+const OBJ_NAMES: Record<string, string> = {
+  random:          'Aleatório',
+  center_control:  'Centro',
+  outer_border:    'Bordas',
+  largest_group:   'Maior Grupo',
+  most_dispersion: 'Dispersão',
+};
 
 function phaseLabelPt(phase: string): string {
   const map: Record<string, string> = {
@@ -248,17 +246,25 @@ export function Lobby({ connected, reconnectToken, onTokenReceived }: LobbyProps
         <div className="create-col-right">
           <div className="form-group" style={{ marginBottom: 0 }}>
             <label>Tipo de partida</label>
-            <div className="objective-selector">
+            <div className="objective-img-grid">
               {OBJECTIVE_OPTIONS.map(opt => (
                 <button
                   key={opt.value}
                   type="button"
-                  className={`obj-option${opt.value === 'random' ? ' obj-random' : ''}${selectedObjective === opt.value ? ' selected' : ''}`}
+                  className={`obj-img-option${selectedObjective === opt.value ? ' selected' : ''}`}
                   onClick={() => setSelectedObjective(opt.value)}
+                  title={opt.name}
                 >
-                  <span className="obj-icon">{opt.icon}</span>
-                  <span className="obj-name">{opt.name}</span>
-                  <span className="obj-desc">{opt.desc}</span>
+                  {opt.value === 'random' ? (
+                    <div className="obj-img-random">
+                      {(['center_control','outer_border','largest_group','most_dispersion'] as const).map(v => (
+                        <img key={v} src={`/assets/board/${v}.jpg`} alt="" draggable={false} />
+                      ))}
+                    </div>
+                  ) : (
+                    <img src={`/assets/board/${opt.value}.jpg`} alt={opt.name} draggable={false} />
+                  )}
+                  <span className="obj-img-label">{opt.name}</span>
                 </button>
               ))}
             </div>
@@ -362,8 +368,9 @@ export function Lobby({ connected, reconnectToken, onTokenReceived }: LobbyProps
                   </div>
                   <div className="room-badges">
                     <span className="room-players">{room.playerCount}/{room.maxPlayers}</span>
-                    <span className="room-obj-tag" title="Objetivo da partida">
-                      {objShortLabel(room.objective)}
+                    <span className="room-obj-thumb" title={OBJ_NAMES[room.objective] ?? room.objective}>
+                      <img src={`/assets/board/${room.objective}.jpg`} alt={OBJ_NAMES[room.objective]} draggable={false} />
+                      <span>{OBJ_NAMES[room.objective]}</span>
                     </span>
                     <span className={`room-phase-badge ${room.phase === 'LOBBY' ? 'phase-lobby' : 'phase-ingame'}`}>
                       {phaseLabelPt(room.phase)}

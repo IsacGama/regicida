@@ -48,6 +48,7 @@ export function ExpansionView({ gameState, selectedPile, onSelectPile }: Expansi
           const idx = i as 0 | 1 | 2;
           const isSelected = selectedPile === idx;
           const isEmpty = !tile;
+          const count = gameState.pileCounts[idx];
           return (
             <div
               key={i}
@@ -58,17 +59,21 @@ export function ExpansionView({ gameState, selectedPile, onSelectPile }: Expansi
                 !isMyTurn ? 'pile-not-my-turn' : '',
               ].filter(Boolean).join(' ')}
               onClick={() => {
-                console.log(`[pile click] idx=${idx} isMyTurn=${isMyTurn} tile=${!!tile} isSelected=${isSelected}`);
                 if (!isMyTurn || !tile) return;
                 onSelectPile(isSelected ? null : idx);
               }}
             >
-              <span className="pile-label">Pilha {i + 1}</span>
-              {tile ? (
-                <AllyTileView tile={tile as AllyTile} />
-              ) : (
-                <div className="pile-empty">Vazia</div>
-              )}
+              <div className="pile-header">
+                <span className="pile-label">Pilha {i + 1}</span>
+                <span className="pile-count">{count} restante{count !== 1 ? 's' : ''}</span>
+              </div>
+              <div className="pile-tile-wrap">
+                {tile ? (
+                  <AllyTileView tile={tile as AllyTile} />
+                ) : (
+                  <div className="pile-empty">Vazia</div>
+                )}
+              </div>
             </div>
           );
         })}

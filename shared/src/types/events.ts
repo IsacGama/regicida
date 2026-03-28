@@ -118,6 +118,7 @@ export interface ClientToServerEvents {
   vote_assassination: (payload: VoteAssassinationPayload) => void;
   send_chat: (payload: SendChatPayload) => void;
   list_rooms: () => void;
+  change_objective: (payload: { roomId: string; objective: Objective | 'random' }) => void;
   // voice
   voice_join: (payload: { roomId: string }) => void;
   voice_leave: (payload: { roomId: string }) => void;

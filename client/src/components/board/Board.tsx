@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { ClientGameState, AllyTile, BOARD_SIZE } from '@regicida/shared';
 import { Cell, CellAnimData } from './Cell';
+import { ScoreTrack } from './ScoreTrack';
 import { socket } from '../../socket/socket';
 import '../../styles/board.css';
 
@@ -249,29 +250,45 @@ export function GameBoard({ gameState, selectedPile, onPileUsed }: BoardProps) {
       ? true
       : false;
 
+  const boardBg = gameState.objective
+    ? `/assets/board/${gameState.objective}.jpg`
+    : undefined;
+
   return (
     <div className="board-container">
-      <div
-        className="board-grid"
-        style={{ '--board-size': BOARD_SIZE } as React.CSSProperties}
-      >
-        {gameState.board.map((row, r) =>
-          row.map((tile, c) => {
-            const key = `${r},${c}`;
-            return (
-              <Cell
-                key={key}
-                tile={tile as AllyTile | null}
-                row={r}
-                col={c}
-                isHighlighted={highlighted.has(key)}
-                isSelected={isSelectedForIntrigue(r, c)}
-                onClick={() => handleCellClick(r, c)}
-                interactive={isMyTurn}
-                animData={animCells.get(key)}
-              />
-            );
-          })
+      <div className="board-with-track">
+        <div
+          className="board-grid"
+          style={{
+            '--board-size': BOARD_SIZE,
+            ...(boardBg ? { '--board-bg': `url(${boardBg})` } : {}),
+          } as React.CSSProperties}
+        >
+          {gameState.board.map((row, r) =>
+            row.map((tile, c) => {
+              const key = `${r},${c}`;
+              return (
+                <Cell
+                  key={key}
+                  tile={tile as AllyTile | null}
+                  row={r}
+                  col={c}
+                  isHighlighted={highlighted.has(key)}
+                  isSelected={isSelectedForIntrigue(r, c)}
+                  onClick={() => handleCellClick(r, c)}
+                  interactive={isMyTurn}
+                  animData={animCells.get(key)}
+                />
+              );
+            })
+          )}
+        </div>
+        {gameState.successionLine.length > 0 && (
+          <ScoreTrack
+            successionLine={gameState.successionLine}
+            coronationResult={gameState.coronationResult}
+            phase={gameState.phase}
+          />
         )}
       </div>
     </div>

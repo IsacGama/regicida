@@ -10,6 +10,14 @@
   border-right: 1px solid var(--border-color);
   gap: 16px;
   perspective: 1400px;
+  overflow: visible;
+}
+
+/* Wrapper that holds board + absolutely-positioned score track */
+.board-with-track {
+  position: relative;
+  /* 70px margin on each side gives room for the 46px tile + label + gap */
+  margin: 70px;
 }
 
 /* ── Board Grid ──────────────────────────────────────────────────── */
@@ -29,7 +37,7 @@
   grid-template-columns: repeat(var(--board-size, 6), 1fr);
   grid-template-rows: repeat(var(--board-size, 6), 1fr);
   gap: 3px;
-  background: #0a0a16;
+  background: var(--board-bg, #0a0a16) center / cover no-repeat;
   border: 2px solid var(--border-color);
   border-radius: var(--radius);
   padding: 6px;
@@ -39,7 +47,7 @@
     0 0 0 1px rgba(255, 255, 255, 0.03),
     inset 0 0 30px rgba(0, 0, 0, 0.4);
 
-  width: min(80vw, calc(100vh - 220px));
+  width: min(72vw, calc(100vh - 320px));
   aspect-ratio: 1 / 1;
 
   /* Board animates in once when it first appears */
@@ -51,8 +59,8 @@
 
 /* ── Board Cell ──────────────────────────────────────────────────── */
 .board-cell {
-  background: #111122;
-  border: 1px solid #1e1e32;
+  background: rgba(10, 10, 22, 0.72);
+  border: 1px solid rgba(30, 30, 50, 0.8);
   border-radius: 3px;
   display: flex;
   align-items: center;
@@ -183,4 +191,96 @@
   color: var(--text-secondary);
   font-size: 12px;
   font-style: italic;
+}
+
+/* ════════════════════════════════════════════════════════════════════
+   SCORE TRACK
+   Positioned absolutely around .board-with-track
+   ════════════════════════════════════════════════════════════════════ */
+
+.st-slot {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  pointer-events: none;
+}
+
+/* Side slots (right/left) are vertical strips */
+.st-side-right,
+.st-side-left {
+  flex-direction: row; /* overridden via inline style */
+  align-items: center;
+}
+
+/* Top/bottom slots are horizontal strips */
+.st-side-top,
+.st-side-bottom {
+  align-items: center;
+}
+
+/* Score number label */
+.st-pos-label {
+  font-family: 'Cinzel', serif;
+  font-size: 11px;
+  font-weight: 700;
+  color: rgba(212, 160, 23, 0.55);
+  line-height: 1;
+  text-align: center;
+  flex-shrink: 0;
+  letter-spacing: 0.5px;
+  width: 14px;
+}
+
+/* Mini tile */
+.st-tile-wrap {
+  pointer-events: auto;
+  animation: scoreMove 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(var(--stack-i, 0) * 80ms);
+}
+
+.st-tile {
+  position: relative;
+  width: 46px;
+  height: 46px;
+  border-radius: 4px;
+  overflow: hidden;
+  box-shadow: 0 3px 8px rgba(0,0,0,0.7), 0 1px 3px rgba(0,0,0,0.4);
+  pointer-events: auto;
+  cursor: default;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+  flex-shrink: 0;
+}
+
+.st-tile:hover {
+  transform: scale(1.22);
+  z-index: 20;
+  box-shadow: 0 6px 16px rgba(0,0,0,0.8);
+}
+
+.st-tile-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+
+.st-tile-crest {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 84%;
+  height: 84%;
+  object-fit: contain;
+  z-index: 1;
+  pointer-events: none;
+  filter: drop-shadow(0 1px 4px rgba(0,0,0,0.7));
+}
+
+@keyframes scoreMove {
+  from { opacity: 0; transform: scale(0.4) rotate(-12deg); }
+  to   { opacity: 1; transform: scale(1)   rotate(0deg); }
 }

@@ -12,11 +12,7 @@ interface HUDProps {
 }
 
 export function HUD({ gameState }: HUDProps) {
-  // In LOBBY, first player in the players list is the host
-  const isHost =
-    gameState.phase === 'LOBBY'
-      ? gameState.players[0]?.id === gameState.myId
-      : gameState.turnOrder[0] === gameState.myId;
+  const isLobby = gameState.phase === 'LOBBY';
 
   return (
     <div className="hud">
@@ -26,27 +22,30 @@ export function HUD({ gameState }: HUDProps) {
           <PhaseIndicator phase={gameState.phase} />
         </div>
         <div className="hud-center">
-          {gameState.phase !== 'LOBBY' && (
+          {!isLobby && (
             <ObjectiveCard objective={gameState.objective} />
           )}
         </div>
         <div className="hud-right">
-          <IdentityCard house={gameState.myHouse} />
+          {!isLobby && (
+            <IdentityCard house={gameState.myHouse} />
+          )}
+          {isLobby && gameState.isHost && (
+            <button
+              className="btn btn-primary btn-start"
+              disabled={gameState.players.length < 2}
+              onClick={() => socket.emit('start_game', { roomId: gameState.roomId })}
+            >
+              Iniciar Partida
+            </button>
+          )}
         </div>
       </div>
-      <div className="hud-bottom">
-        <PlayerList gameState={gameState} />
-        {gameState.phase === 'LOBBY' && isHost && (
-          <button
-            className="btn btn-primary btn-start"
-            onClick={() =>
-              socket.emit('start_game', { roomId: gameState.roomId })
-            }
-          >
-            Iniciar Partida
-          </button>
-        )}
-      </div>
+      {!isLobby && (
+        <div className="hud-bottom">
+          <PlayerList gameState={gameState} />
+        </div>
+      )}
     </div>
   );
 }

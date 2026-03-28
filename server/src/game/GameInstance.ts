@@ -10,7 +10,7 @@ import {
 } from '@regicida/shared';
 import { ServerGameState } from '@regicida/shared';
 import { createEmptyBoard } from './board';
-import { runSetup } from './phases/setup';
+import { runSetup, pickObjective } from './phases/setup';
 import { validateExpansion, applyExpansion } from './phases/expansion';
 import { validateIntrigue, applyIntrigue } from './phases/intrigue';
 import { runCoronation } from './phases/coronation';
@@ -37,7 +37,10 @@ export class GameInstance {
     this.roomName = options.roomName || roomId;
     this.isPublic = options.isPublic ?? true;
     this.password = options.password || undefined;
-    this.selectedObjective = options.objective ?? 'random';
+    // Resolve 'random' immediately so all clients see the chosen objective in the lobby
+    const raw = options.objective ?? 'random';
+    const resolved: Objective = raw === 'random' ? pickObjective() : raw;
+    this.selectedObjective = resolved;
     this.createdAt = Date.now();
 
     this.state = {
@@ -47,6 +50,7 @@ export class GameInstance {
       board: createEmptyBoard(),
       piles: [],
       objective: 'center_control', // overwritten at game start
+      selectedObjective: resolved,
       successionLine: [],
       currentTurnPlayerId: null,
       turnOrder: [],
@@ -56,6 +60,15 @@ export class GameInstance {
       coronationResult: null,
       assassinationResult: null,
     };
+  }
+
+  changeObjective(socketId: string, objective: Objective | 'random'): string | null {
+    if (this.state.phase !== 'LOBBY') return 'Partida já iniciada';
+    if (this.state.players[0]?.id !== socketId) return 'Apenas o anfitrião pode mudar o objetivo';
+    const resolved: Objective = objective === 'random' ? pickObjective() : objective;
+    this.selectedObjective = resolved;
+    this.state.selectedObjective = resolved;
+    return null;
   }
 
   addPlayer(socketId: string, displayName: string): Player {

@@ -38,6 +38,7 @@ export interface ServerGameState {
   board: Board;
   piles: Pile[];
   objective: Objective;
+  selectedObjective: Objective; // resolved before game starts; updated by host in LOBBY
   successionLine: SuccessionEntry[];
   currentTurnPlayerId: string | null;
   turnOrder: string[]; // player ids for EXPANSION and INTRIGUE turns
@@ -65,7 +66,10 @@ export interface ClientGameState {
   myHouse: HouseId; // only the receiving player's house
   board: Board;
   visibleTiles: [AllyTile | null, AllyTile | null, AllyTile | null];
+  pileCounts: [number, number, number]; // face-down tiles remaining per pile
   objective: Objective;
+  selectedObjective: Objective; // resolved objective shown in lobby (host can change)
+  isHost: boolean;
   successionLine: SuccessionEntry[];
   currentTurnPlayerId: string | null;
   turnOrder: string[];

@@ -9,6 +9,7 @@ import { ErrorToast } from './components/shared/ErrorToast';
 import { PhaseMessage } from './components/shared/PhaseMessage';
 import { ChatBox } from './components/chat/ChatBox';
 import { VoiceChat } from './components/voice/VoiceChat';
+import { LobbyRoom } from './components/hud/LobbyRoom';
 import './styles/global.css';
 
 export default function App() {
@@ -68,16 +69,22 @@ export default function App() {
         <div className="game-layout">
           <HUD gameState={store.gameState!} />
           <div className="game-main">
-            <GameBoard
-              gameState={store.gameState!}
-              selectedPile={selectedPile}
-              onPileUsed={() => setSelectedPile(null)}
-            />
-            <PhasePanel
-              gameState={store.gameState!}
-              selectedPile={selectedPile}
-              onSelectPile={setSelectedPile}
-            />
+            {store.gameState!.phase === 'LOBBY' ? (
+              <LobbyRoom gameState={store.gameState!} />
+            ) : (
+              <>
+                <GameBoard
+                  gameState={store.gameState!}
+                  selectedPile={selectedPile}
+                  onPileUsed={() => setSelectedPile(null)}
+                />
+                <PhasePanel
+                  gameState={store.gameState!}
+                  selectedPile={selectedPile}
+                  onSelectPile={setSelectedPile}
+                />
+              </>
+            )}
           </div>
           <ChatBox roomId={store.gameState!.roomId} myId={store.gameState!.myId} />
           <VoiceChat
