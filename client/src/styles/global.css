@@ -1,0 +1,737 @@
+/* ── House Colors ──────────────────────────────────────────────── */
+:root {
+  --house-a: #c0392b;
+  --house-b: #2980b9;
+  --house-c: #27ae60;
+  --house-d: #d4a017;
+  --house-e: #8e44ad;
+  --house-f: #16a085;
+
+  --tile-light-bg: #f5e6c8;
+  --tile-light-border: #c8a86b;
+  --tile-dark-bg: #1a1a2e;
+  --tile-dark-border: #4a4a6a;
+
+  --bg-primary: #0d0d1a;
+  --bg-secondary: #13131f;
+  --bg-card: #1c1c2e;
+  --bg-card-hover: #252538;
+
+  --text-primary: #e8d5b7;
+  --text-secondary: #9a8a7a;
+  --text-accent: #d4a017;
+
+  --border-color: #2e2e4e;
+  --border-accent: #d4a017;
+
+  --success: #27ae60;
+  --danger: #c0392b;
+  --warning: #d4a017;
+
+  --radius: 6px;
+  --radius-lg: 12px;
+  --shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+  --shadow-lg: 0 8px 32px rgba(0, 0, 0, 0.7);
+}
+
+/* ── Reset ─────────────────────────────────────────────────────── */
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html, body {
+  height: 100%;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  font-family: 'Inter', system-ui, sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+#root {
+  height: 100%;
+}
+
+/* ── App Layout ─────────────────────────────────────────────────── */
+.app {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  overflow: hidden;
+  position: relative;
+}
+
+.game-layout {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  overflow: hidden;
+}
+
+.game-main {
+  display: flex;
+  flex: 1;
+  overflow: hidden;
+  gap: 0;
+}
+
+/* ── Buttons ────────────────────────────────────────────────────── */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 18px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  user-select: none;
+}
+
+.btn:hover:not(:disabled) {
+  background: var(--bg-card-hover);
+  border-color: var(--border-accent);
+}
+
+.btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.btn-primary {
+  background: var(--border-accent);
+  border-color: var(--border-accent);
+  color: #1a1a1a;
+  font-weight: 600;
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: #e8b520;
+  border-color: #e8b520;
+}
+
+.btn-large {
+  padding: 12px 32px;
+  font-size: 15px;
+  width: 100%;
+}
+
+/* ── Inputs ─────────────────────────────────────────────────────── */
+.input {
+  display: block;
+  width: 100%;
+  padding: 10px 14px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 14px;
+  transition: border-color 0.15s;
+}
+
+.input:focus {
+  outline: none;
+  border-color: var(--border-accent);
+}
+
+.input::placeholder {
+  color: var(--text-secondary);
+}
+
+/* ── House Badge ────────────────────────────────────────────────── */
+.house-a { color: var(--house-a); }
+.house-b { color: var(--house-b); }
+.house-c { color: var(--house-c); }
+.house-d { color: var(--house-d); }
+.house-e { color: var(--house-e); }
+.house-f { color: var(--house-f); }
+
+.house-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  font-weight: 700;
+  font-size: 12px;
+  border: 2px solid currentColor;
+}
+
+/* ── Error Toast ────────────────────────────────────────────────── */
+.error-toast {
+  position: fixed;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 20px;
+  background: #3d1212;
+  border: 1px solid var(--danger);
+  border-radius: var(--radius);
+  color: #ff8888;
+  box-shadow: var(--shadow);
+  cursor: pointer;
+  animation: slideDown 0.2s ease;
+}
+
+.error-icon {
+  font-size: 16px;
+}
+
+/* ── Phase Message ──────────────────────────────────────────────── */
+.phase-message {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 999;
+  padding: 18px 36px;
+  background: var(--bg-card);
+  border: 2px solid var(--border-accent);
+  border-radius: var(--radius-lg);
+  color: var(--text-accent);
+  font-family: 'Cinzel', serif;
+  font-size: 20px;
+  text-align: center;
+  box-shadow: var(--shadow-lg);
+  cursor: pointer;
+  animation: fadeIn 0.3s ease;
+}
+
+/* ── Lobby ──────────────────────────────────────────────────────── */
+.lobby {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  padding: 20px;
+  background: radial-gradient(ellipse at center, #1a1a2e 0%, #0d0d1a 100%);
+}
+
+.lobby-card {
+  width: 100%;
+  max-width: 520px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-accent);
+  border-radius: var(--radius-lg);
+  padding: 36px 40px 32px;
+  box-shadow: var(--shadow-lg);
+}
+
+.lobby-card.wide {
+  max-width: 680px;
+}
+
+.lobby-header {
+  text-align: center;
+  margin-bottom: 24px;
+}
+
+.game-title {
+  font-family: 'Cinzel', serif;
+  font-size: 42px;
+  font-weight: 700;
+  color: var(--text-accent);
+  letter-spacing: 6px;
+  text-shadow: 0 0 20px rgba(212, 160, 23, 0.5);
+}
+
+.game-subtitle {
+  color: var(--text-secondary);
+  font-style: italic;
+  margin-top: 6px;
+}
+
+/* Shared name field row */
+.lobby-name-row {
+  margin-bottom: 20px;
+}
+
+/* ── Tabs ───────────────────────────────────────────────────────── */
+.lobby-tabs {
+  display: flex;
+  gap: 4px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius);
+  padding: 4px;
+  margin-bottom: 20px;
+}
+
+.tab-btn {
+  flex: 1;
+  padding: 8px 12px;
+  background: none;
+  border: none;
+  border-radius: calc(var(--radius) - 2px);
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+}
+
+.tab-btn:hover:not(.active) {
+  color: var(--text-primary);
+  background: rgba(255,255,255,0.04);
+}
+
+.tab-btn.active {
+  background: var(--border-accent);
+  color: #1a1a1a;
+  font-weight: 700;
+}
+
+/* ── Form elements ──────────────────────────────────────────────── */
+.form-group {
+  margin-bottom: 14px;
+}
+
+.form-group label {
+  display: block;
+  color: var(--text-secondary);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  margin-bottom: 5px;
+}
+
+.form-row {
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+}
+
+.form-row .form-group {
+  flex: 1;
+  margin-bottom: 0;
+}
+
+/* ── Type toggle (Pública / Privada) ────────────────────────────── */
+.type-toggle {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
+.type-option {
+  flex: 1;
+  padding: 9px 12px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius);
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  text-align: center;
+  transition: all 0.15s;
+}
+
+.type-option:hover:not(.selected) {
+  border-color: var(--text-secondary);
+  color: var(--text-primary);
+}
+
+.type-option.selected {
+  background: rgba(212, 160, 23, 0.12);
+  border-color: var(--border-accent);
+  color: var(--text-accent);
+  font-weight: 600;
+}
+
+/* ── Code input with generate btn ──────────────────────────────── */
+.code-input-row {
+  display: flex;
+  gap: 6px;
+}
+
+.code-input-row .input {
+  flex: 1;
+  font-family: 'Courier New', monospace;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  font-weight: 600;
+}
+
+.btn-ghost {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  color: var(--text-secondary);
+  padding: 10px 14px;
+  border-radius: var(--radius);
+  font-family: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s;
+}
+
+.btn-ghost:hover {
+  border-color: var(--border-accent);
+  color: var(--text-accent);
+}
+
+.btn-icon {
+  padding: 10px 11px;
+  font-size: 14px;
+}
+
+/* ── Room list (browse tab) ─────────────────────────────────────── */
+.rooms-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.rooms-meta {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.room-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 340px;
+  overflow-y: auto;
+  padding-right: 4px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-color) transparent;
+}
+
+.room-empty {
+  text-align: center;
+  color: var(--text-secondary);
+  font-style: italic;
+  padding: 32px 0;
+  font-size: 13px;
+}
+
+.room-loading {
+  text-align: center;
+  color: var(--text-secondary);
+  padding: 24px 0;
+  font-size: 13px;
+  animation: pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 0.5; }
+  50% { opacity: 1; }
+}
+
+.room-item {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius);
+  padding: 10px 14px;
+  transition: border-color 0.15s;
+}
+
+.room-item:hover {
+  border-color: rgba(212, 160, 23, 0.4);
+}
+
+.room-item-main {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.room-lock {
+  font-size: 13px;
+  flex-shrink: 0;
+  opacity: 0.7;
+}
+
+.room-names {
+  flex: 1;
+  min-width: 0;
+}
+
+.room-display-name {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.room-code-tag {
+  font-size: 11px;
+  color: var(--text-secondary);
+  font-family: 'Courier New', monospace;
+  letter-spacing: 1px;
+}
+
+.room-badges {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.room-players {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.room-phase-badge {
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 20px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.phase-lobby {
+  background: rgba(39, 174, 96, 0.15);
+  color: #4ade80;
+  border: 1px solid rgba(39, 174, 96, 0.3);
+}
+
+.phase-ingame {
+  background: rgba(212, 160, 23, 0.15);
+  color: var(--text-accent);
+  border: 1px solid rgba(212, 160, 23, 0.3);
+}
+
+.room-join-btn {
+  background: none;
+  border: 1px solid var(--border-accent);
+  color: var(--text-accent);
+  border-radius: var(--radius);
+  padding: 5px 12px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s;
+  flex-shrink: 0;
+}
+
+.room-join-btn:hover:not(:disabled) {
+  background: var(--border-accent);
+  color: #1a1a1a;
+}
+
+.room-join-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+  border-color: var(--border-color);
+  color: var(--text-secondary);
+}
+
+.room-password-row {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-color);
+  animation: fadeSlideIn 0.15s ease;
+}
+
+@keyframes fadeSlideIn {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.room-password-row .input {
+  flex: 1;
+  padding: 6px 10px;
+  font-size: 13px;
+}
+
+.btn-sm {
+  padding: 6px 14px;
+  font-size: 12px;
+}
+
+/* ── Shared ─────────────────────────────────────────────────────── */
+.join-section {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.join-section .btn-large {
+  margin-top: 12px;
+}
+
+.lobby-hint {
+  color: var(--text-secondary);
+  font-size: 12px;
+  text-align: center;
+  margin-top: 12px;
+}
+
+.connect-banner {
+  text-align: center;
+  color: var(--text-secondary);
+  font-size: 13px;
+  padding: 24px 0;
+}
+
+/* ── Create tab two-column grid ─────────────────────────────────── */
+.create-tab-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+  margin-bottom: 14px;
+}
+
+.create-col-right .form-group:first-child {
+  margin-top: 0;
+}
+
+/* Objective selector fills right column — single column, compact */
+.create-col-right .objective-selector {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-bottom: 0;
+}
+
+.create-col-right .obj-option {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+}
+
+.create-col-right .obj-icon {
+  font-size: 14px;
+  flex-shrink: 0;
+}
+
+.create-col-right .obj-desc {
+  display: none;
+}
+
+.create-col-right .obj-option.selected .obj-desc,
+.create-col-right .obj-option:hover .obj-desc {
+  display: block;
+}
+
+/* ── Objective Selector ─────────────────────────────────────────── */
+.objective-selector {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
+.obj-option {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 9px 11px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius);
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s, transform 0.1s;
+  text-align: left;
+}
+
+.obj-option:hover:not(.selected) {
+  border-color: var(--text-secondary);
+  background: var(--bg-card-hover);
+}
+
+.obj-option.selected {
+  background: rgba(212, 160, 23, 0.1);
+  border-color: var(--border-accent);
+}
+
+.obj-option:active {
+  transform: scale(0.97);
+}
+
+.obj-icon {
+  font-size: 16px;
+  line-height: 1;
+}
+
+.obj-name {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.obj-desc {
+  font-size: 10px;
+  color: var(--text-secondary);
+  line-height: 1.3;
+}
+
+.obj-option.selected .obj-name {
+  color: var(--text-accent);
+}
+
+/* Random option spans full width */
+.obj-option.obj-random {
+  grid-column: 1 / -1;
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+}
+
+/* ── Objective tag in room list ─────────────────────────────────── */
+.room-obj-tag {
+  font-size: 10px;
+  padding: 1px 6px;
+  border-radius: 10px;
+  background: rgba(255,255,255,0.05);
+  border: 1px solid var(--border-color);
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+/* ── Animations ─────────────────────────────────────────────────── */
+@keyframes slideDown {
+  from { opacity: 0; transform: translateX(-50%) translateY(-14px) scale(0.96); }
+  to   { opacity: 1; transform: translateX(-50%) translateY(0)      scale(1); }
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translate(-50%, -50%) scale(0.88); filter: blur(2px); }
+  to   { opacity: 1; transform: translate(-50%, -50%) scale(1);    filter: blur(0); }
+}
+
+@keyframes cardEnter {
+  from { opacity: 0; transform: translateY(22px) scale(0.96); }
+  to   { opacity: 1; transform: translateY(0)    scale(1); }
+}
+
+.lobby-card {
+  animation: cardEnter 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* ── Accessibility: respect prefers-reduced-motion ──────────────── */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

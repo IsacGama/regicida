@@ -1,0 +1,186 @@
+/* ── Board Container ─────────────────────────────────────────────── */
+.board-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+  padding: 20px;
+  background: var(--bg-secondary);
+  border-right: 1px solid var(--border-color);
+  gap: 16px;
+  perspective: 1400px;
+}
+
+/* ── Board Grid ──────────────────────────────────────────────────── */
+@keyframes boardEnter {
+  from {
+    opacity: 0;
+    transform: perspective(1200px) scale(0.92) translateY(12px) rotateX(4deg);
+  }
+  to {
+    opacity: 1;
+    transform: perspective(1200px) scale(1) translateY(0) rotateX(0);
+  }
+}
+
+.board-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--board-size, 6), 1fr);
+  grid-template-rows: repeat(var(--board-size, 6), 1fr);
+  gap: 3px;
+  background: #0a0a16;
+  border: 2px solid var(--border-color);
+  border-radius: var(--radius);
+  padding: 6px;
+  box-shadow:
+    var(--shadow),
+    0 20px 60px rgba(0, 0, 0, 0.7),
+    0 0 0 1px rgba(255, 255, 255, 0.03),
+    inset 0 0 30px rgba(0, 0, 0, 0.4);
+
+  width: min(80vw, calc(100vh - 220px));
+  aspect-ratio: 1 / 1;
+
+  /* Board animates in once when it first appears */
+  animation: boardEnter 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+
+  /* During swap animations, allow tiles to overflow cell boundaries */
+  overflow: visible;
+}
+
+/* ── Board Cell ──────────────────────────────────────────────────── */
+.board-cell {
+  background: #111122;
+  border: 1px solid #1e1e32;
+  border-radius: 3px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: default;
+  position: relative;
+  /* Default: clip tile to cell. Removed during swap (see .cell-swapping) */
+  overflow: hidden;
+}
+
+.board-cell.interactive.empty {
+  cursor: pointer;
+}
+
+/* ── Highlighted cells (valid placement targets) ─────────────────── */
+@keyframes cellPulse {
+  0%, 100% {
+    background: rgba(212, 160, 23, 0.10);
+    box-shadow:
+      inset 0 0 0 1px rgba(212, 160, 23, 0.40),
+      0 0 4px rgba(212, 160, 23, 0.08);
+  }
+  50% {
+    background: rgba(212, 160, 23, 0.22);
+    box-shadow:
+      inset 0 0 0 1px rgba(212, 160, 23, 0.75),
+      0 0 12px rgba(212, 160, 23, 0.25);
+  }
+}
+
+@keyframes cellShimmer {
+  0%   { background-position: -200% center; }
+  100% { background-position: 200% center; }
+}
+
+.board-cell.highlighted {
+  animation: cellPulse 1.8s ease-in-out infinite;
+  cursor: pointer;
+}
+
+.board-cell.highlighted::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(212, 160, 23, 0.12) 50%,
+    transparent 100%
+  );
+  background-size: 200% 100%;
+  animation: cellShimmer 2.2s ease-in-out infinite;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+/* Hover over highlighted empty cell */
+.board-cell.highlighted:hover {
+  background: rgba(212, 160, 23, 0.30);
+  animation: none;
+  box-shadow:
+    inset 0 0 0 2px rgba(212, 160, 23, 0.9),
+    0 0 16px rgba(212, 160, 23, 0.35);
+}
+
+/* ── Selected cell (intrigue pick) ──────────────────────────────── */
+@keyframes selectedPulse {
+  0%, 100% { box-shadow: inset 0 0 0 2px #4a90e2, 0 0 6px rgba(74, 144, 226, 0.3); }
+  50%       { box-shadow: inset 0 0 0 2px #74b0f8, 0 0 14px rgba(74, 144, 226, 0.5); }
+}
+
+.board-cell.selected {
+  border-color: #4a90e2;
+  animation: selectedPulse 1.4s ease-in-out infinite;
+  overflow: visible;
+}
+
+/* ── Swap animation — cell needs overflow:visible ────────────────── */
+.board-cell.cell-swapping {
+  overflow: visible;
+  z-index: 10;
+}
+
+/* Allow the grid to propagate overflow from swapping cells */
+.board-grid:has(.cell-swapping) {
+  overflow: visible;
+}
+
+/* ── Intrigue Controls ───────────────────────────────────────────── */
+.intrigue-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.actions-left {
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.btn-intrigue {
+  padding: 7px 16px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.btn-intrigue:hover {
+  border-color: var(--border-accent);
+  background: var(--bg-card-hover);
+  transform: translateY(-1px);
+}
+
+.btn-intrigue.active {
+  background: rgba(212, 160, 23, 0.2);
+  border-color: var(--border-accent);
+  color: var(--text-accent);
+}
+
+.hint {
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-style: italic;
+}

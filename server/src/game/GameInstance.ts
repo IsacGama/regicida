@@ -1,0 +1,139 @@
+import { v4 as uuidv4 } from 'uuid';
+import {
+  Player,
+  HouseId,
+  HOUSES,
+  Objective,
+  PlayExpansionPayload,
+  VoteAssassinationPayload,
+  IntrigueAction,
+} from '@regicida/shared';
+import { ServerGameState } from '@regicida/shared';
+import { createEmptyBoard } from './board';
+import { runSetup } from './phases/setup';
+import { validateExpansion, applyExpansion } from './phases/expansion';
+import { validateIntrigue, applyIntrigue } from './phases/intrigue';
+import { runCoronation } from './phases/coronation';
+import { validateVote, applyVote, allVotesCast, resolveAssassination } from './phases/assassination';
+
+export interface RoomOptions {
+  roomName?: string;
+  isPublic?: boolean;
+  password?: string;
+  objective?: Objective | 'random';
+}
+
+export class GameInstance {
+  state: ServerGameState;
+
+  // Room metadata (not part of game state)
+  roomName: string;
+  isPublic: boolean;
+  password: string | undefined;
+  selectedObjective: Objective | 'random';
+  createdAt: number;
+
+  constructor(roomId: string, options: RoomOptions = {}) {
+    this.roomName = options.roomName || roomId;
+    this.isPublic = options.isPublic ?? true;
+    this.password = options.password || undefined;
+    this.selectedObjective = options.objective ?? 'random';
+    this.createdAt = Date.now();
+
+    this.state = {
+      roomId,
+      phase: 'LOBBY',
+      players: [],
+      board: createEmptyBoard(),
+      piles: [],
+      objective: 'center_control', // overwritten at game start
+      successionLine: [],
+      currentTurnPlayerId: null,
+      turnOrder: [],
+      turnIndex: 0,
+      regentPlayerId: null,
+      votes: [],
+      coronationResult: null,
+      assassinationResult: null,
+    };
+  }
+
+  addPlayer(socketId: string, displayName: string): Player {
+    const player: Player = {
+      id: socketId,
+      reconnectToken: uuidv4(),
+      displayName,
+      house: 'A', // overwritten during setup
+      isNeutral: false,
+      isEliminated: false,
+      isConnected: true,
+      actionsRemaining: 0,
+    };
+    this.state.players.push(player);
+    return player;
+  }
+
+  reconnectPlayer(socketId: string, token: string): Player | null {
+    const player = this.state.players.find(p => p.reconnectToken === token);
+    if (!player) return null;
+    player.id = socketId;
+    player.isConnected = true;
+    return player;
+  }
+
+  disconnectPlayer(socketId: string): void {
+    const player = this.state.players.find(p => p.id === socketId);
+    if (player) player.isConnected = false;
+  }
+
+  connectedPlayerCount(): number {
+    return this.state.players.filter(p => p.isConnected).length;
+  }
+
+  startGame(): string | null {
+    if (this.state.phase !== 'LOBBY') return 'Game already started';
+    if (this.state.players.length < 2) return 'Need at least 2 players';
+
+    // Pre-set the objective if the host chose a specific one (setup will respect it)
+    const useRandom = this.selectedObjective === 'random';
+    if (!useRandom) {
+      this.state.objective = this.selectedObjective as Objective;
+    }
+
+    this.state.phase = 'SETUP';
+    runSetup(this.state, useRandom);
+    this.state.phase = 'EXPANSION';
+    return null;
+  }
+
+  playExpansion(playerId: string, payload: PlayExpansionPayload): string | null {
+    const err = validateExpansion(this.state, playerId, payload);
+    if (err) return err;
+    applyExpansion(this.state, playerId, payload);
+    return null;
+  }
+
+  playIntrigue(playerId: string, action: IntrigueAction): string | null {
+    const err = validateIntrigue(this.state, playerId, action);
+    if (err) return err;
+    applyIntrigue(this.state, playerId, action);
+    if (this.state.phase === 'CORONATION') {
+      runCoronation(this.state);
+    }
+    return null;
+  }
+
+  voteAssassination(playerId: string, payload: VoteAssassinationPayload): string | null {
+    const err = validateVote(this.state, playerId, payload);
+    if (err) return err;
+    applyVote(this.state, playerId, payload);
+    if (allVotesCast(this.state)) {
+      resolveAssassination(this.state);
+    }
+    return null;
+  }
+
+  getPlayer(socketId: string): Player | undefined {
+    return this.state.players.find(p => p.id === socketId);
+  }
+}

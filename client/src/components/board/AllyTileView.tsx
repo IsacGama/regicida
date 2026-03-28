@@ -1,0 +1,51 @@
+import React from 'react';
+import { AllyTile } from '@regicida/shared';
+import '../../styles/tiles.css';
+
+export type TileAnimType = 'entering' | 'flipping' | 'swapping' | 'swapping-flipping';
+
+interface AllyTileProps {
+  tile: AllyTile;
+  small?: boolean;
+  animType?: TileAnimType;
+  swapOffset?: { x: number; y: number };
+}
+
+export function AllyTileView({ tile, small = false, animType, swapOffset }: AllyTileProps) {
+  const animClasses: string[] = [];
+
+  if (animType === 'entering') {
+    animClasses.push('tile-entering');
+  } else if (animType === 'flipping') {
+    animClasses.push('tile-flipping');
+  } else if (animType === 'swapping') {
+    animClasses.push('tile-swapping');
+  } else if (animType === 'swapping-flipping') {
+    animClasses.push('tile-swapping', 'tile-flip-delayed');
+  }
+
+  const classes = [
+    'ally-tile',
+    `house-${tile.house.toLowerCase()}`,
+    tile.face === 'dark' ? 'dark' : 'light',
+    small ? 'small' : '',
+    ...animClasses,
+  ]
+    .filter(Boolean)
+    .join(' ');
+
+  // CSS custom properties drive the swap cross-slide distance
+  const style =
+    (animType === 'swapping' || animType === 'swapping-flipping') && swapOffset
+      ? ({ '--sw-x': swapOffset.x, '--sw-y': swapOffset.y } as React.CSSProperties)
+      : undefined;
+
+  return (
+    <div className={classes} style={style}>
+      <div className="tile-face">
+        <div className="tile-art-placeholder" />
+        <span className="tile-house-label">{tile.house}</span>
+      </div>
+    </div>
+  );
+}

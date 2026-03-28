@@ -1,0 +1,279 @@
+import React, { useState, useRef, useEffect } from 'react';
+import { ClientGameState, AllyTile, BOARD_SIZE } from '@regicida/shared';
+import { Cell, CellAnimData } from './Cell';
+import { socket } from '../../socket/socket';
+import '../../styles/board.css';
+
+interface BoardProps {
+  gameState: ClientGameState;
+  selectedPile: 0 | 1 | 2 | null;
+  onPileUsed: () => void;
+}
+
+type IntrigueStep = 'select_a' | 'select_b' | 'select_flip';
+
+// Snapshot type for board diff (only the fields we need for animation detection)
+type TileSnapshot = { house: string; face: string } | null;
+type BoardSnapshot = TileSnapshot[][];
+
+function isAdjacentToExisting(
+  board: ClientGameState['board'],
+  row: number,
+  col: number
+): boolean {
+  const dirs: [number, number][] = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+  return dirs.some(([dr, dc]) => {
+    const r = row + dr;
+    const c = col + dc;
+    return r >= 0 && r < BOARD_SIZE && c >= 0 && c < BOARD_SIZE && board[r][c] !== null;
+  });
+}
+
+function isBoardEmpty(board: ClientGameState['board']): boolean {
+  return board.every(row => row.every(cell => cell === null));
+}
+
+function isOrthAdjacent(a: [number, number], b: [number, number]): boolean {
+  return Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) === 1;
+}
+
+function snapshotBoard(board: ClientGameState['board']): BoardSnapshot {
+  return board.map(row =>
+    row.map(cell => {
+      const tile = cell as AllyTile | null;
+      return tile ? { house: tile.house, face: tile.face } : null;
+    })
+  );
+}
+
+export function GameBoard({ gameState, selectedPile, onPileUsed }: BoardProps) {
+  const [intrigueStep, setIntrigueStep] = useState<IntrigueStep>('select_a');
+  const [posA, setPosA] = useState<[number, number] | null>(null);
+  const [posB, setPosB] = useState<[number, number] | null>(null);
+  const [animCells, setAnimCells] = useState<Map<string, CellAnimData>>(new Map());
+
+  const prevBoardRef = useRef<BoardSnapshot | null>(null);
+  const animTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const isMyTurn = gameState.currentTurnPlayerId === gameState.myId;
+
+  // Reset intrigue state when it stops being my turn
+  useEffect(() => {
+    if (!isMyTurn) {
+      setIntrigueStep('select_a');
+      setPosA(null);
+      setPosB(null);
+    }
+  }, [isMyTurn]);
+
+  // Detect board changes and fire animations
+  useEffect(() => {
+    const prev = prevBoardRef.current;
+    const curr = gameState.board;
+
+    if (prev) {
+      type CellChange = {
+        key: string; r: number; c: number;
+        houseChanged: boolean; faceFlipped: boolean; isNew: boolean;
+        prevHouse?: string; currHouse?: string;
+      };
+
+      const changes: CellChange[] = [];
+
+      for (let r = 0; r < BOARD_SIZE; r++) {
+        for (let c = 0; c < BOARD_SIZE; c++) {
+          const prevTile = prev[r][c];
+          const currTile = curr[r][c] as AllyTile | null;
+          const currSnap = currTile ? { house: currTile.house, face: currTile.face } : null;
+          const key = `${r},${c}`;
+
+          if (!prevTile && currSnap) {
+            changes.push({ key, r, c, isNew: true, houseChanged: false, faceFlipped: false });
+          } else if (prevTile && currSnap) {
+            const houseChanged = prevTile.house !== currSnap.house;
+            const faceFlipped = prevTile.face !== currSnap.face && currSnap.face === 'dark';
+            if (houseChanged || faceFlipped) {
+              changes.push({ key, r, c, isNew: false, houseChanged, faceFlipped,
+                prevHouse: prevTile.house, currHouse: currSnap.house });
+            }
+          }
+        }
+      }
+
+      if (changes.length > 0) {
+        const newAnims = new Map<string, CellAnimData>();
+
+        // New tiles (expansion placement)
+        changes.filter(c => c.isNew).forEach(c => newAnims.set(c.key, 'entering'));
+
+        // Detect swaps: two cells whose houses crossed
+        const swapCandidates = changes.filter(c => c.houseChanged);
+        const flipOnly = changes.filter(c => c.faceFlipped && !c.houseChanged);
+
+        if (swapCandidates.length === 2) {
+          const [a, b] = swapCandidates;
+          if (a.prevHouse === b.currHouse && a.currHouse === b.prevHouse) {
+            // a received tile that was at b → start animation from b's direction
+            const aFlipToo = a.faceFlipped;
+            const bFlipToo = b.faceFlipped;
+            newAnims.set(a.key, { dx: b.c - a.c, dy: b.r - a.r, flipToo: aFlipToo });
+            newAnims.set(b.key, { dx: a.c - b.c, dy: a.r - b.r, flipToo: bFlipToo });
+          }
+        } else {
+          // Pure flips (no house change)
+          flipOnly.forEach(c => newAnims.set(c.key, 'flipping'));
+        }
+
+        if (newAnims.size > 0) {
+          // Clear any pending timer
+          if (animTimerRef.current) clearTimeout(animTimerRef.current);
+          setAnimCells(newAnims);
+
+          // Duration: max of swap (440ms) and flip (520ms + 450ms delay = 970ms)
+          const hasSwapFlip = [...newAnims.values()].some(
+            v => typeof v === 'object' && v.flipToo
+          );
+          const clearDelay = hasSwapFlip ? 1050 : 550;
+
+          animTimerRef.current = setTimeout(() => {
+            setAnimCells(new Map());
+          }, clearDelay);
+        }
+      }
+    }
+
+    prevBoardRef.current = snapshotBoard(curr);
+  }, [gameState.board]);
+
+  // Cleanup timer on unmount
+  useEffect(() => {
+    return () => {
+      if (animTimerRef.current) clearTimeout(animTimerRef.current);
+    };
+  }, []);
+
+  const handleCellClick = (row: number, col: number) => {
+    console.log(`[cell click] row=${row} col=${col} isMyTurn=${isMyTurn} phase=${gameState.phase} selectedPile=${selectedPile}`);
+    if (!isMyTurn) return;
+
+    if (gameState.phase === 'EXPANSION') {
+      if (selectedPile === null) return;
+      console.log(`[emit play_expansion] pile=${selectedPile} pos=${row},${col}`);
+      socket.emit('play_expansion', {
+        roomId: gameState.roomId,
+        pileIndex: selectedPile,
+        boardRow: row,
+        boardCol: col,
+      });
+      onPileUsed();
+    }
+
+    if (gameState.phase === 'INTRIGUE') {
+      const tile = gameState.board[row][col] as AllyTile | null;
+
+      if (intrigueStep === 'select_a') {
+        if (!tile || tile.darkSideUsed) return;
+        setPosA([row, col]);
+        setIntrigueStep('select_b');
+
+      } else if (intrigueStep === 'select_b') {
+        if (!tile || tile.darkSideUsed) return;
+        if (!posA || !isOrthAdjacent(posA, [row, col])) return;
+        setPosB([row, col]);
+        setIntrigueStep('select_flip');
+
+      } else if (intrigueStep === 'select_flip') {
+        if (!posA || !posB) return;
+        const isA = row === posA[0] && col === posA[1];
+        const isB = row === posB[0] && col === posB[1];
+        if (!isA && !isB) return;
+
+        socket.emit('play_intrigue', {
+          roomId: gameState.roomId,
+          action: { posA, posB, flipPos: [row, col] as [number, number] },
+        });
+        setIntrigueStep('select_a');
+        setPosA(null);
+        setPosB(null);
+      }
+    }
+  };
+
+  const getHighlightedCells = (): Set<string> => {
+    const s = new Set<string>();
+    if (!isMyTurn) return s;
+
+    if (gameState.phase === 'EXPANSION' && selectedPile !== null) {
+      const empty = isBoardEmpty(gameState.board);
+      for (let r = 0; r < BOARD_SIZE; r++) {
+        for (let c = 0; c < BOARD_SIZE; c++) {
+          if (gameState.board[r][c] !== null) continue;
+          if (empty || isAdjacentToExisting(gameState.board, r, c)) {
+            s.add(`${r},${c}`);
+          }
+        }
+      }
+    }
+
+    if (gameState.phase === 'INTRIGUE') {
+      if (intrigueStep === 'select_a') {
+        for (let r = 0; r < BOARD_SIZE; r++) {
+          for (let c = 0; c < BOARD_SIZE; c++) {
+            const t = gameState.board[r][c] as AllyTile | null;
+            if (t && !t.darkSideUsed) s.add(`${r},${c}`);
+          }
+        }
+      } else if (intrigueStep === 'select_b' && posA) {
+        const dirs: [number, number][] = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+        dirs.forEach(([dr, dc]) => {
+          const r = posA[0] + dr;
+          const c = posA[1] + dc;
+          if (r >= 0 && r < BOARD_SIZE && c >= 0 && c < BOARD_SIZE) {
+            const t = gameState.board[r][c] as AllyTile | null;
+            if (t && !t.darkSideUsed) s.add(`${r},${c}`);
+          }
+        });
+      } else if (intrigueStep === 'select_flip' && posA && posB) {
+        s.add(`${posA[0]},${posA[1]}`);
+        s.add(`${posB[0]},${posB[1]}`);
+      }
+    }
+
+    return s;
+  };
+
+  const highlighted = getHighlightedCells();
+  const isSelectedForIntrigue = (r: number, c: number) =>
+    (posA && posA[0] === r && posA[1] === c) ||
+    (posB && posB[0] === r && posB[1] === c)
+      ? true
+      : false;
+
+  return (
+    <div className="board-container">
+      <div
+        className="board-grid"
+        style={{ '--board-size': BOARD_SIZE } as React.CSSProperties}
+      >
+        {gameState.board.map((row, r) =>
+          row.map((tile, c) => {
+            const key = `${r},${c}`;
+            return (
+              <Cell
+                key={key}
+                tile={tile as AllyTile | null}
+                row={r}
+                col={c}
+                isHighlighted={highlighted.has(key)}
+                isSelected={isSelectedForIntrigue(r, c)}
+                onClick={() => handleCellClick(r, c)}
+                interactive={isMyTurn}
+                animData={animCells.get(key)}
+              />
+            );
+          })
+        )}
+      </div>
+    </div>
+  );
+}
