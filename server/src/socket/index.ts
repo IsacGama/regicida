@@ -31,6 +31,18 @@ export function initSocketServer(httpServer: HttpServer): TypedServer {
     cors: { origin: '*', methods: ['GET', 'POST'] },
   });
 
+  // voice room membership: roomId → Set of socketIds in voice
+  const voiceRooms = new Map<string, Set<string>>();
+
+  function voiceCleanup(socketId: string) {
+    voiceRooms.forEach((peers, roomId) => {
+      if (peers.has(socketId)) {
+        peers.delete(socketId);
+        io.to(roomId).emit('voice_peer_left', { peerId: socketId });
+      }
+    });
+  }
+
   io.on('connection', (socket: TypedSocket) => {
     console.log(`[socket] connected: ${socket.id}`);
 
@@ -300,8 +312,33 @@ export function initSocketServer(httpServer: HttpServer): TypedServer {
       }
     });
 
+    // ── Voice ────────────────────────────────────────────────────────────────
+    socket.on('voice_join', ({ roomId }) => {
+      const game = gameManager.get(roomId);
+      if (!game || !game.getPlayer(socket.id)) return;
+
+      if (!voiceRooms.has(roomId)) voiceRooms.set(roomId, new Set());
+      const peers = voiceRooms.get(roomId)!;
+      const existing = [...peers].filter(id => id !== socket.id);
+      peers.add(socket.id);
+
+      socket.emit('voice_peers', { peers: existing });
+      socket.to(roomId).emit('voice_peer_joined', { peerId: socket.id });
+      console.log(`[voice] ${socket.id} joined voice in ${roomId} (${peers.size} total)`);
+    });
+
+    socket.on('voice_signal', ({ roomId, targetId, signal }) => {
+      io.to(targetId).emit('voice_signal', { fromId: socket.id, signal });
+    });
+
+    socket.on('voice_leave', ({ roomId }) => {
+      voiceRooms.get(roomId)?.delete(socket.id);
+      socket.to(roomId).emit('voice_peer_left', { peerId: socket.id });
+    });
+
     // ── Disconnect ───────────────────────────────────────────────────────────
     socket.on('disconnect', () => {
+      voiceCleanup(socket.id);
       gameManager.forEachRoom((game, roomId) => {
         game.disconnectPlayer(socket.id);
         emitAll(io, game);

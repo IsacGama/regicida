@@ -8,6 +8,7 @@ import { PhasePanel } from './components/phases/PhasePanel';
 import { ErrorToast } from './components/shared/ErrorToast';
 import { PhaseMessage } from './components/shared/PhaseMessage';
 import { ChatBox } from './components/chat/ChatBox';
+import { VoiceChat } from './components/voice/VoiceChat';
 import './styles/global.css';
 
 export default function App() {
@@ -79,6 +80,11 @@ export default function App() {
             />
           </div>
           <ChatBox roomId={store.gameState!.roomId} myId={store.gameState!.myId} />
+          <VoiceChat
+            roomId={store.gameState!.roomId}
+            myId={store.gameState!.myId}
+            players={store.gameState!.players}
+          />
         </div>
       )}
     </div>

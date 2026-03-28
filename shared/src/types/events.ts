@@ -82,6 +82,14 @@ export interface ChatMessagePayload {
   timestamp: number;
 }
 
+// ── Voice (WebRTC signaling relay) ──────────────────────────────
+
+export interface VoiceSignalPayload {
+  roomId: string;
+  targetId: string;
+  signal: Record<string, unknown>; // SDP offer/answer or ICE candidate
+}
+
 // Typed event maps for Socket.io
 export interface ServerToClientEvents {
   game_state: (payload: ClientGameState) => void;
@@ -94,6 +102,11 @@ export interface ServerToClientEvents {
   room_list: (rooms: RoomInfo[]) => void;
   room_created: (payload: { roomId: string }) => void;
   error: (payload: ErrorPayload) => void;
+  // voice
+  voice_peers: (payload: { peers: string[] }) => void;
+  voice_peer_joined: (payload: { peerId: string }) => void;
+  voice_peer_left: (payload: { peerId: string }) => void;
+  voice_signal: (payload: { fromId: string; signal: Record<string, unknown> }) => void;
 }
 
 export interface ClientToServerEvents {
@@ -105,4 +118,8 @@ export interface ClientToServerEvents {
   vote_assassination: (payload: VoteAssassinationPayload) => void;
   send_chat: (payload: SendChatPayload) => void;
   list_rooms: () => void;
+  // voice
+  voice_join: (payload: { roomId: string }) => void;
+  voice_leave: (payload: { roomId: string }) => void;
+  voice_signal: (payload: VoiceSignalPayload) => void;
 }
