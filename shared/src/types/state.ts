@@ -19,7 +19,7 @@ export interface CoronationResult {
   scores: Record<HouseId, number>;
   lightOnlyScores: Record<HouseId, number>;
   rulingHouse: HouseId;
-  rulingPlayerId: string;
+  rulingPlayerId: string | null; // null if a neutral house wins
   objective: Objective;
 }
 
@@ -81,4 +81,5 @@ export interface ClientGameState {
   coronationResult: CoronationResult | null;
   assassinationResult: AssassinationResult | null; // null until phase resolves
   intrigueRound: number; // 1-3 during intrigue, 0 otherwise
+  hasNeutralHouses: boolean;
 }

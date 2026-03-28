@@ -63,6 +63,7 @@ function projectState(state: ServerGameState, playerId: string): ClientGameState
     coronationResult: state.coronationResult,
     assassinationResult,
     intrigueRound: state.intrigueRound,
+    hasNeutralHouses: state.players.filter(p => !p.isNeutral).length < 6,
   };
 }
 

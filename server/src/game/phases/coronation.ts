@@ -79,30 +79,30 @@ export function runCoronation(state: ServerGameState): CoronationResult {
   const scores = computeScores(state.board, state.objective, false);
   const lightOnlyScores = computeScores(state.board, state.objective, true);
 
-  // Find active (non-neutral) houses
-  const activePlayers = state.players.filter(p => !p.isNeutral && !p.isEliminated);
-  const activeHouses = activePlayers.map(p => p.house);
+  // All 6 houses compete, including neutral ones
+  const activeHouses = [...HOUSES]; // use all houses
 
   // Sort houses by: 1) total score desc, 2) light-only score desc, 3) succession rank asc
-  const sorted = [...activeHouses].sort((a, b) => {
+  const sorted = activeHouses.sort((a, b) => {
     if (scores[b] !== scores[a]) return scores[b] - scores[a];
     if (lightOnlyScores[b] !== lightOnlyScores[a]) return lightOnlyScores[b] - lightOnlyScores[a];
     return getSuccessionRank(state.successionLine, a) - getSuccessionRank(state.successionLine, b);
   });
 
   const rulingHouse = sorted[0];
-  const rulingPlayer = activePlayers.find(p => p.house === rulingHouse)!;
+  // the ruling house might not belong to any player (neutral win)
+  const rulingPlayer = state.players.find(p => p.house === rulingHouse);
 
   const result: CoronationResult = {
     scores: scores as Record<HouseId, number>,
     lightOnlyScores: lightOnlyScores as Record<HouseId, number>,
     rulingHouse,
-    rulingPlayerId: rulingPlayer.id,
+    rulingPlayerId: rulingPlayer ? rulingPlayer.id : null,
     objective: state.objective,
   };
 
   state.coronationResult = result;
-  state.regentPlayerId = rulingPlayer.id;
+  state.regentPlayerId = rulingPlayer ? rulingPlayer.id : null;
   state.phase = 'ASSASSINATION';
 
   return result;

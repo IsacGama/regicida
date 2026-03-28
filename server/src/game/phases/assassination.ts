@@ -65,18 +65,20 @@ export function resolveAssassination(state: ServerGameState): AssassinationResul
     if (p) p.isEliminated = true;
   }
 
-  const regentSurvived = !eliminatedIds.includes(state.regentPlayerId ?? '');
+  const regentSurvived = state.regentPlayerId
+    ? !eliminatedIds.includes(state.regentPlayerId)
+    : !eliminatedIds.includes('neutral');
 
   let winnerIds: string[];
 
   if (regentSurvived) {
-    // Regent wins
+    // Regent wins (if regent is neutral, nobody wins because everyone lost)
     winnerIds = state.regentPlayerId ? [state.regentPlayerId] : [];
   } else {
-    // Assassins win: players who voted for the regent
-    const regentId = state.regentPlayerId!;
+    // Assassins win: players who voted for the regent (or 'neutral' if neutral regent)
+    const targetId = state.regentPlayerId ?? 'neutral';
     const assassins = state.votes
-      .filter(v => v.targetPlayerId === regentId)
+      .filter(v => v.targetPlayerId === targetId)
       .map(v => v.voterId);
 
     if (assassins.length === 0) {

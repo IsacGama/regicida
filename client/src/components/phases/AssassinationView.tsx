@@ -45,12 +45,14 @@ export function AssassinationView({ gameState }: { gameState: ClientGameState })
                 {player.displayName}
               </div>
             ))}
-            <div
-              className={`vote-option neutral-option ${selectedTarget === 'neutral' ? 'vote-selected' : ''}`}
-              onClick={() => setSelectedTarget('neutral')}
-            >
-              Neutro (abstain)
-            </div>
+            {gameState.hasNeutralHouses && (
+              <div
+                className={`vote-option neutral-option ${selectedTarget === 'neutral' ? 'vote-selected' : ''}`}
+                onClick={() => setSelectedTarget('neutral')}
+              >
+                Neutro (casa sem jogador)
+              </div>
+            )}
           </div>
           <button
             className="btn btn-primary"
@@ -68,9 +70,11 @@ export function AssassinationView({ gameState }: { gameState: ClientGameState })
 function ResultScreen({ gameState }: { gameState: ClientGameState }) {
   const result = gameState.assassinationResult!;
 
-  const winners = result.winnerIds
-    .map(id => gameState.players.find(p => p.id === id)?.displayName ?? 'Desconhecido')
-    .join(', ');
+  const winners = result.winnerIds.length > 0
+    ? result.winnerIds
+        .map(id => gameState.players.find(p => p.id === id)?.displayName ?? 'Desconhecido')
+        .join(', ')
+    : 'Ninguém (Todos perderam!)';
 
   return (
     <div className="phase-panel result-panel">
