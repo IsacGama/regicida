@@ -26,6 +26,7 @@ Jogo de tabuleiro estratégico multiplayer em tempo real para navegador. 2 a 6 j
 **Regicida** é um jogo de estratégia e blefe em que cada jogador controla secretamente uma Casa (Avondale, Bearh, Drave, Gantis, Halvern ou Naghar). O objetivo é posicionar as fichas da sua Casa no tabuleiro de forma que sua Casa vença pelo critério do modo de jogo escolhido — sem que os outros jogadores descubram qual Casa você representa.
 
 **Stack:**
+
 - **Backend:** Node.js · Express · Socket.IO · TypeScript
 - **Frontend:** React 18 · Vite · Socket.IO Client · TypeScript
 - **Monorepo:** npm workspaces (`shared`, `server`, `client`)
@@ -37,16 +38,19 @@ Jogo de tabuleiro estratégico multiplayer em tempo real para navegador. 2 a 6 j
 ## Mecânicas de Jogo
 
 ### Fichas
+
 - Existem **36 fichas** no total: 6 por Casa (A–F)
 - Cada ficha tem **dois lados**: claro (face da Casa visível) e escuro (face virada)
 - Uma ficha virada ao lado escuro é **imune** a ações de intriga futuras
 
 ### Pilhas
+
 - As fichas são embaralhadas em **3 pilhas** de 12 face para baixo
 - A ficha do topo de cada pilha fica visível para todos os jogadores
 - Na fase de Expansão, você escolhe uma pilha e coloca a ficha visível no tabuleiro
 
 ### Trilha de Pontuação
+
 A pontuação fica ao redor do tabuleiro em 7 posições:
 
 ```
@@ -73,6 +77,7 @@ regicida/
 O `shared` é compilado primeiro e os outros dois pacotes o consomem como dependência local via npm workspaces. Em desenvolvimento, o client aponta diretamente para o source TypeScript do shared via alias do Vite.
 
 **Portas padrão:**
+
 | Serviço | Porta |
 |---------|-------|
 | Server (HTTP + WebSocket) | 3001 |
@@ -99,6 +104,12 @@ Na raiz do projeto:
 npm install
 ```
 
+Ou, se preferir usar o script do monorepo:
+
+```bash
+npm run install:all
+```
+
 Isso instala as dependências de todos os workspaces (`shared`, `server`, `client`) de uma vez.
 
 ### 2. Rodar em desenvolvimento
@@ -108,6 +119,11 @@ npm run dev
 ```
 
 Isso inicia server e client em paralelo com saída colorida:
+
+Antes de subir os serviços, o script faz o build inicial do `shared` para garantir os arquivos em `shared/dist`.
+Depois disso, ele inicia os três workspaces em paralelo com saída colorida:
+
+- **Shared (watch)** → recompila tipos/artefatos compartilhados em tempo real
 - **Server** → `http://localhost:3001`
 - **Client** → `http://localhost:3000`
 
@@ -287,11 +303,13 @@ O board selecionado aparece como fundo do tabuleiro durante a partida. O objetiv
 ## Chat e Voz
 
 ### Chat (E2EE)
+
 - Mensagens são criptografadas no cliente com **AES-256-GCM** antes de sair da máquina
 - A chave é derivada do `roomId` via **PBKDF2** — o servidor nunca tem acesso ao texto plano
 - Ícone de cadeado confirma que a conversa é end-to-end encrypted
 
 ### Voz (WebRTC)
+
 - Áudio **peer-to-peer** direto entre os jogadores (sem servidor de mídia)
 - O Socket.IO serve apenas como canal de **sinalização** (troca de SDP offer/answer e candidatos ICE)
 - Servidores STUN públicos do Google para travessia de NAT (~85% dos casos)
@@ -307,6 +325,7 @@ npm run build
 ```
 
 Isso compila na ordem:
+
 1. `shared` → `shared/dist/`
 2. `server` → `server/dist/`
 3. `client` → `client/dist/` (bundle estático para servir via CDN ou nginx)

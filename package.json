@@ -8,8 +8,9 @@
     "client"
   ],
   "scripts": {
-    "dev": "concurrently -n server,client -c cyan,magenta \"npm run dev --workspace=server\" \"npm run dev --workspace=client\"",
-    "dev:server": "npm run dev --workspace=server",
+    "install:all": "npm install --workspaces --include-workspace-root",
+    "dev": "npm run build --workspace=shared && concurrently -n shared,server,client -c yellow,cyan,magenta \"npm run dev --workspace=shared\" \"npm run dev --workspace=server\" \"npm run dev --workspace=client\"",
+    "dev:server": "npm run build --workspace=shared && concurrently -n shared,server -c yellow,cyan \"npm run dev --workspace=shared\" \"npm run dev --workspace=server\"",
     "dev:client": "npm run dev --workspace=client",
     "build": "npm run build --workspace=shared && npm run build --workspace=server && npm run build --workspace=client"
   },
