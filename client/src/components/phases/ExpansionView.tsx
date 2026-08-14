@@ -1,6 +1,7 @@
 import React from 'react';
 import { ClientGameState, AllyTile } from '@regicida/shared';
 import { AllyTileView } from '../board/AllyTileView';
+import { registerPileTile } from '../board/flightRegistry';
 import '../../styles/phases.css';
 
 interface ExpansionViewProps {
@@ -67,7 +68,10 @@ export function ExpansionView({ gameState, selectedPile, onSelectPile }: Expansi
                 <span className="pile-label">Pilha {i + 1}</span>
                 <span className="pile-count">{count} restante{count !== 1 ? 's' : ''}</span>
               </div>
-              <div className="pile-tile-wrap">
+              <div
+                className="pile-tile-wrap"
+                ref={el => registerPileTile((tile as AllyTile | null)?.id ?? '', el)}
+              >
                 {tile ? (
                   <AllyTileView tile={tile as AllyTile} />
                 ) : (

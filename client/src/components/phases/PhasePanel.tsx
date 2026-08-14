@@ -69,7 +69,7 @@ function IntrigueInfo({ gameState }: { gameState: ClientGameState }) {
           </div>
           <div className="step-item">
             <span className="step-num">3</span>
-            <span>Clique em uma das duas para virar ao lado escuro</span>
+            <span>Clique na ficha que será virada ao lado escuro</span>
           </div>
         </div>
       )}

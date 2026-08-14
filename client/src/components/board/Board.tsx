@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useLayoutEffect } from 'react';
 import {
   ClientGameState,
   AllyTile,
@@ -10,6 +10,7 @@ import {
 } from '@regicida/shared';
 import { Cell, CellAnimData } from './Cell';
 import { ScoreTrack } from './ScoreTrack';
+import { pileTileRects } from './flightRegistry';
 import { socket } from '../../socket/socket';
 import '../../styles/board.css';
 
@@ -93,8 +94,10 @@ export function GameBoard({ gameState, selectedPile, onPileUsed }: BoardProps) {
     }
   }, [isMyTurn]);
 
-  // Detect board changes and fire animations
-  useEffect(() => {
+  // Detect board changes and fire animations.
+  // useLayoutEffect: flight/entrance transforms must be applied before paint,
+  // or the tile flashes at its final position for one frame.
+  useLayoutEffect(() => {
     const prev = prevBoardRef.current;
     const curr = gameState.board;
 
@@ -130,8 +133,25 @@ export function GameBoard({ gameState, selectedPile, onPileUsed }: BoardProps) {
       if (changes.length > 0) {
         const newAnims = new Map<string, CellAnimData>();
 
-        // New tiles (expansion placement)
-        changes.filter(c => c.isNew).forEach(c => newAnims.set(c.key, 'entering'));
+        // New tiles (expansion placement): fly in 3D from the pile they came
+        // from when we know its on-screen position; otherwise just enter.
+        changes.filter(ch => ch.isNew).forEach(ch => {
+          const tile = curr[ch.r][ch.c] as AllyTile | null;
+          const origin = tile ? pileTileRects.get(tile.id) : undefined;
+          const targetEl = document.querySelector(`[data-cell="${ch.key}"]`);
+          const target = targetEl?.getBoundingClientRect();
+          if (origin && target && target.width > 0) {
+            newAnims.set(ch.key, {
+              fly: {
+                dx: origin.left + origin.width / 2 - (target.left + target.width / 2),
+                dy: origin.top + origin.height / 2 - (target.top + target.height / 2),
+                scale: origin.width / target.width,
+              },
+            });
+          } else {
+            newAnims.set(ch.key, 'entering');
+          }
+        });
 
         // Detect swaps: two cells whose houses crossed
         const swapCandidates = changes.filter(c => c.houseChanged);
@@ -156,11 +176,15 @@ export function GameBoard({ gameState, selectedPile, onPileUsed }: BoardProps) {
           if (animTimerRef.current) clearTimeout(animTimerRef.current);
           setAnimCells(newAnims);
 
-          // Duration: max of swap (440ms) and flip (520ms + 450ms delay = 970ms)
+          // Duration: max of swap (440ms), flight (600ms) and
+          // flip (520ms + 450ms delay = 970ms)
           const hasSwapFlip = [...newAnims.values()].some(
-            v => typeof v === 'object' && v.flipToo
+            v => typeof v === 'object' && 'flipToo' in v && v.flipToo
           );
-          const clearDelay = hasSwapFlip ? 1050 : 550;
+          const hasFly = [...newAnims.values()].some(
+            v => typeof v === 'object' && 'fly' in v
+          );
+          const clearDelay = hasSwapFlip ? 1050 : hasFly ? 700 : 550;
 
           animTimerRef.current = setTimeout(() => {
             setAnimCells(new Map());
@@ -217,19 +241,18 @@ export function GameBoard({ gameState, selectedPile, onPileUsed }: BoardProps) {
 
       } else if (intrigueStep === 'select_flip') {
         if (!posA || !posB) return;
-        // Undo: clicking posB again goes back to select_b
-        if (row === posB[0] && col === posB[1]) {
-          setPosB(null);
-          setIntrigueStep('select_b');
-          return;
-        }
         const isA = row === posA[0] && col === posA[1];
         const isB = row === posB[0] && col === posB[1];
         if (!isA && !isB) return;
 
+        // The click picks the TILE to flip, but the server flips whatever sits
+        // at flipPos AFTER the swap — so the clicked tile's final position is
+        // the opposite cell. Translate tile-choice → post-swap position here.
+        const flipPos = (isA ? posB : posA) as [number, number];
+
         socket.emit('play_intrigue', {
           roomId: gameState.roomId,
-          action: { posA, posB, flipPos: [row, col] as [number, number] },
+          action: { posA, posB, flipPos },
         });
         setIntrigueStep('select_a');
         setPosA(null);
@@ -307,7 +330,7 @@ export function GameBoard({ gameState, selectedPile, onPileUsed }: BoardProps) {
           <span className="intrigue-step-text">
             {intrigueStep === 'select_a' && '① Escolha uma peça para trocar'}
             {intrigueStep === 'select_b' && '② Escolha uma peça adjacente'}
-            {intrigueStep === 'select_flip' && '③ Qual das duas deseja virar? (após a troca)'}
+            {intrigueStep === 'select_flip' && '③ Clique na ficha que deve virar ao lado escuro'}
           </span>
           {intrigueStep !== 'select_a' && (
             <button

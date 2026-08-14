@@ -2,16 +2,17 @@ import React from 'react';
 import { AllyTile, HOUSE_ASSET_NAMES } from '@regicida/shared';
 import '../../styles/tiles.css';
 
-export type TileAnimType = 'entering' | 'flipping' | 'swapping' | 'swapping-flipping';
+export type TileAnimType = 'entering' | 'flipping' | 'swapping' | 'swapping-flipping' | 'flying';
 
 interface AllyTileProps {
   tile: AllyTile;
   small?: boolean;
   animType?: TileAnimType;
   swapOffset?: { x: number; y: number };
+  flyOffset?: { dx: number; dy: number; scale: number };
 }
 
-export function AllyTileView({ tile, small = false, animType, swapOffset }: AllyTileProps) {
+export function AllyTileView({ tile, small = false, animType, swapOffset, flyOffset }: AllyTileProps) {
   const animClasses: string[] = [];
 
   if (animType === 'entering') {
@@ -22,6 +23,8 @@ export function AllyTileView({ tile, small = false, animType, swapOffset }: Ally
     animClasses.push('tile-swapping');
   } else if (animType === 'swapping-flipping') {
     animClasses.push('tile-swapping', 'tile-flip-delayed');
+  } else if (animType === 'flying') {
+    animClasses.push('tile-flying');
   }
 
   const isDark = tile.face === 'dark';
@@ -37,11 +40,17 @@ export function AllyTileView({ tile, small = false, animType, swapOffset }: Ally
     .filter(Boolean)
     .join(' ');
 
-  // CSS custom properties drive the swap cross-slide distance
-  const style =
-    (animType === 'swapping' || animType === 'swapping-flipping') && swapOffset
-      ? ({ '--sw-x': swapOffset.x, '--sw-y': swapOffset.y } as React.CSSProperties)
-      : undefined;
+  // CSS custom properties drive the swap cross-slide / pile-flight distances
+  let style: React.CSSProperties | undefined;
+  if ((animType === 'swapping' || animType === 'swapping-flipping') && swapOffset) {
+    style = { '--sw-x': swapOffset.x, '--sw-y': swapOffset.y } as React.CSSProperties;
+  } else if (animType === 'flying' && flyOffset) {
+    style = {
+      '--fly-x': `${flyOffset.dx}px`,
+      '--fly-y': `${flyOffset.dy}px`,
+      '--fly-s': flyOffset.scale,
+    } as React.CSSProperties;
+  }
 
   const tileImg = isDark
     ? '/assets/tiles/back_tile.png'

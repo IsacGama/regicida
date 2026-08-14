@@ -3,14 +3,25 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  /* "Safe center": auto margins center the content when it fits, but never
+     push it under the header when it overflows (then it scrolls instead). */
+  justify-content: flex-start;
   flex: 1;
   padding: 20px;
   background: var(--bg-secondary);
   border-right: 1px solid var(--border-color);
   gap: 16px;
   perspective: 1400px;
-  overflow: visible;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.board-container > :first-child {
+  margin-top: auto;
+}
+
+.board-container > :last-child {
+  margin-bottom: auto;
 }
 
 /* Wrapper that holds board + absolutely-positioned score track */
@@ -18,17 +29,21 @@
   position: relative;
   /* 70px margin on each side gives room for the 46px tile + label + gap */
   margin: 70px;
+  /* Tabletop perspective: the whole play surface (board + score track)
+     leans back slightly inside the container's perspective. */
+  transform: rotateX(9deg);
+  transform-style: preserve-3d;
 }
 
 /* ── Board Grid ──────────────────────────────────────────────────── */
 @keyframes boardEnter {
   from {
     opacity: 0;
-    transform: perspective(1200px) scale(0.92) translateY(12px) rotateX(4deg);
+    transform: scale(0.92) translateY(12px);
   }
   to {
     opacity: 1;
-    transform: perspective(1200px) scale(1) translateY(0) rotateX(0);
+    transform: scale(1) translateY(0);
   }
 }
 
@@ -48,8 +63,9 @@
     inset 0 0 30px rgba(0, 0, 0, 0.4);
 
   /* The board emerges dynamically: cell size stays constant (1/6 of the full
-     board footprint), so the grid grows as its bounding window expands. */
-  width: calc(min(72vw, 100vh - 320px) * var(--board-cols, 6) / 6);
+     board footprint), so the grid grows as its bounding window expands.
+     Height budget accounts for header + prompt bar so nothing hides. */
+  width: calc(min(72vw, 100vh - 360px) * var(--board-cols, 6) / 6);
   aspect-ratio: var(--board-cols, 6) / var(--board-rows, 6);
   transition: width 0.3s cubic-bezier(0.22, 1, 0.36, 1);
 
@@ -159,6 +175,16 @@
   overflow: visible;
 }
 
+/* ── Pile→board flight — tile travels far outside its cell ───────── */
+.board-cell.cell-flying {
+  overflow: visible;
+  z-index: 40;
+}
+
+.board-grid:has(.cell-flying) {
+  overflow: visible;
+}
+
 /* ── Intrigue Controls ───────────────────────────────────────────── */
 .intrigue-controls {
   display: flex;
@@ -213,7 +239,7 @@
   border: 1px solid rgba(74, 144, 226, 0.25);
   border-radius: var(--radius);
   width: 100%;
-  max-width: min(72vw, calc(100vh - 320px));
+  max-width: min(72vw, calc(100vh - 360px));
 }
 
 .intrigue-prompt-wait {
