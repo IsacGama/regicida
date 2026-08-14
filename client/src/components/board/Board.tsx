@@ -1,5 +1,13 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { ClientGameState, AllyTile, BOARD_SIZE } from '@regicida/shared';
+import {
+  ClientGameState,
+  AllyTile,
+  BOARD_SIZE,
+  VIRTUAL_CENTER,
+  getOccupiedBounds,
+  getLegalPlacementCells,
+  isBoardEmpty,
+} from '@regicida/shared';
 import { Cell, CellAnimData } from './Cell';
 import { ScoreTrack } from './ScoreTrack';
 import { socket } from '../../socket/socket';
@@ -17,21 +25,39 @@ type IntrigueStep = 'select_a' | 'select_b' | 'select_flip';
 type TileSnapshot = { house: string; face: string } | null;
 type BoardSnapshot = TileSnapshot[][];
 
-function isAdjacentToExisting(
-  board: ClientGameState['board'],
-  row: number,
-  col: number
-): boolean {
-  const dirs: [number, number][] = [[-1, 0], [1, 0], [0, -1], [0, 1]];
-  return dirs.some(([dr, dc]) => {
-    const r = row + dr;
-    const c = col + dc;
-    return r >= 0 && r < BOARD_SIZE && c >= 0 && c < BOARD_SIZE && board[r][c] !== null;
-  });
+// The visible window into the virtual board: the tiles' bounding box, plus one
+// ring of frontier cells while the board can still grow. This is what makes
+// the board "emerge" as pieces are placed instead of showing a fixed 6×6.
+interface Viewport {
+  minRow: number;
+  maxRow: number;
+  minCol: number;
+  maxCol: number;
 }
 
-function isBoardEmpty(board: ClientGameState['board']): boolean {
-  return board.every(row => row.every(cell => cell === null));
+function computeViewport(
+  board: ClientGameState['board'],
+  canGrow: boolean
+): Viewport {
+  const bounds = getOccupiedBounds(board);
+  if (!bounds) {
+    // Empty board: the first piece has no position — show a single cell.
+    return {
+      minRow: VIRTUAL_CENTER, maxRow: VIRTUAL_CENTER,
+      minCol: VIRTUAL_CENTER, maxCol: VIRTUAL_CENTER,
+    };
+  }
+  if (!canGrow) return bounds;
+
+  const rowSpan = bounds.maxRow - bounds.minRow + 1;
+  const colSpan = bounds.maxCol - bounds.minCol + 1;
+  const maxIdx = board.length - 1;
+  return {
+    minRow: rowSpan < BOARD_SIZE ? Math.max(0, bounds.minRow - 1) : bounds.minRow,
+    maxRow: rowSpan < BOARD_SIZE ? Math.min(maxIdx, bounds.maxRow + 1) : bounds.maxRow,
+    minCol: colSpan < BOARD_SIZE ? Math.max(0, bounds.minCol - 1) : bounds.minCol,
+    maxCol: colSpan < BOARD_SIZE ? Math.min(maxIdx, bounds.maxCol + 1) : bounds.maxCol,
+  };
 }
 
 function isOrthAdjacent(a: [number, number], b: [number, number]): boolean {
@@ -72,7 +98,7 @@ export function GameBoard({ gameState, selectedPile, onPileUsed }: BoardProps) {
     const prev = prevBoardRef.current;
     const curr = gameState.board;
 
-    if (prev) {
+    if (prev && prev.length === curr.length) {
       type CellChange = {
         key: string; r: number; c: number;
         houseChanged: boolean; faceFlipped: boolean; isNew: boolean;
@@ -81,8 +107,8 @@ export function GameBoard({ gameState, selectedPile, onPileUsed }: BoardProps) {
 
       const changes: CellChange[] = [];
 
-      for (let r = 0; r < BOARD_SIZE; r++) {
-        for (let c = 0; c < BOARD_SIZE; c++) {
+      for (let r = 0; r < curr.length; r++) {
+        for (let c = 0; c < curr[r].length; c++) {
           const prevTile = prev[r][c];
           const currTile = curr[r][c] as AllyTile | null;
           const currSnap = currTile ? { house: currTile.house, face: currTile.face } : null;
@@ -217,22 +243,16 @@ export function GameBoard({ gameState, selectedPile, onPileUsed }: BoardProps) {
     if (!isMyTurn) return s;
 
     if (gameState.phase === 'EXPANSION' && selectedPile !== null) {
-      const empty = isBoardEmpty(gameState.board);
-      for (let r = 0; r < BOARD_SIZE; r++) {
-        for (let c = 0; c < BOARD_SIZE; c++) {
-          if (gameState.board[r][c] !== null) continue;
-          if (empty || isAdjacentToExisting(gameState.board, r, c)) {
-            s.add(`${r},${c}`);
-          }
-        }
-      }
+      // Same rule as the server: adjacency + the 6×6 bounding-box cap
+      getLegalPlacementCells(gameState.board).forEach(([r, c]) => s.add(`${r},${c}`));
     }
 
     if (gameState.phase === 'INTRIGUE') {
+      const board = gameState.board;
       if (intrigueStep === 'select_a') {
-        for (let r = 0; r < BOARD_SIZE; r++) {
-          for (let c = 0; c < BOARD_SIZE; c++) {
-            const t = gameState.board[r][c] as AllyTile | null;
+        for (let r = 0; r < board.length; r++) {
+          for (let c = 0; c < board[r].length; c++) {
+            const t = board[r][c] as AllyTile | null;
             if (t && !t.darkSideUsed) s.add(`${r},${c}`);
           }
         }
@@ -241,8 +261,8 @@ export function GameBoard({ gameState, selectedPile, onPileUsed }: BoardProps) {
         dirs.forEach(([dr, dc]) => {
           const r = posA[0] + dr;
           const c = posA[1] + dc;
-          if (r >= 0 && r < BOARD_SIZE && c >= 0 && c < BOARD_SIZE) {
-            const t = gameState.board[r][c] as AllyTile | null;
+          if (r >= 0 && r < board.length && c >= 0 && c < board[r].length) {
+            const t = board[r][c] as AllyTile | null;
             if (t && !t.darkSideUsed) s.add(`${r},${c}`);
           }
         });
@@ -265,6 +285,18 @@ export function GameBoard({ gameState, selectedPile, onPileUsed }: BoardProps) {
   const boardBg = gameState.objective
     ? `/assets/board/${gameState.objective}.jpg`
     : undefined;
+
+  // Visible window: grows with the tiles during expansion, settles to the
+  // final 6×6 bounding box afterwards.
+  const canGrow = gameState.phase === 'EXPANSION' || isBoardEmpty(gameState.board);
+  const viewport = computeViewport(gameState.board, canGrow);
+  const viewCols = viewport.maxCol - viewport.minCol + 1;
+  const viewRows = viewport.maxRow - viewport.minRow + 1;
+
+  const viewportRows: number[] = [];
+  for (let r = viewport.minRow; r <= viewport.maxRow; r++) viewportRows.push(r);
+  const viewportCols: number[] = [];
+  for (let c = viewport.minCol; c <= viewport.maxCol; c++) viewportCols.push(c);
 
   return (
     <div className="board-container">
@@ -305,17 +337,19 @@ export function GameBoard({ gameState, selectedPile, onPileUsed }: BoardProps) {
         <div
           className="board-grid"
           style={{
-            '--board-size': BOARD_SIZE,
+            '--board-cols': viewCols,
+            '--board-rows': viewRows,
             ...(boardBg ? { '--board-bg': `url(${boardBg})` } : {}),
           } as React.CSSProperties}
         >
-          {gameState.board.map((row, r) =>
-            row.map((tile, c) => {
+          {viewportRows.map(r =>
+            viewportCols.map(c => {
               const key = `${r},${c}`;
+              const tile = gameState.board[r][c] as AllyTile | null;
               return (
                 <Cell
                   key={key}
-                  tile={tile as AllyTile | null}
+                  tile={tile}
                   row={r}
                   col={c}
                   isHighlighted={highlighted.has(key)}

@@ -34,8 +34,8 @@
 
 .board-grid {
   display: grid;
-  grid-template-columns: repeat(var(--board-size, 6), 1fr);
-  grid-template-rows: repeat(var(--board-size, 6), 1fr);
+  grid-template-columns: repeat(var(--board-cols, 6), 1fr);
+  grid-template-rows: repeat(var(--board-rows, 6), 1fr);
   gap: 3px;
   background: var(--board-bg, #0a0a16) center / cover no-repeat;
   border: 2px solid var(--border-color);
@@ -47,8 +47,11 @@
     0 0 0 1px rgba(255, 255, 255, 0.03),
     inset 0 0 30px rgba(0, 0, 0, 0.4);
 
-  width: min(72vw, calc(100vh - 320px));
-  aspect-ratio: 1 / 1;
+  /* The board emerges dynamically: cell size stays constant (1/6 of the full
+     board footprint), so the grid grows as its bounding window expands. */
+  width: calc(min(72vw, 100vh - 320px) * var(--board-cols, 6) / 6);
+  aspect-ratio: var(--board-cols, 6) / var(--board-rows, 6);
+  transition: width 0.3s cubic-bezier(0.22, 1, 0.36, 1);
 
   /* Board animates in once when it first appears */
   animation: boardEnter 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;

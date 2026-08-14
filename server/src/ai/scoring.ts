@@ -2,26 +2,29 @@
  * Board evaluation utilities for AI decision-making.
  * Reuses scoring logic from coronation.ts to simulate outcomes.
  */
-import { Board, HouseId, Objective, BOARD_SIZE, AllyTile, IntrigueAction } from '@regicida/shared';
+import { Board, HouseId, Objective, AllyTile, IntrigueAction } from '@regicida/shared';
 import {
   findConnectedGroups,
   countGroupsPerHouse,
   getCell,
   setCell,
   cloneBoard,
-  inBounds,
-  isAdjacentToExisting,
-  isBoardEmpty,
+  getLegalPlacementCells,
+  getOccupiedBounds,
   getNeighbors,
   isAdjacent,
 } from '../game/board';
 
 // ── Score computation (mirrors coronation.ts) ────────────────────────────────
+// Positional scores are relative to the bounding box of placed tiles, since
+// the board forms dynamically and only settles into its final 6×6 at the end.
 
 function scoreCenterControl(board: Board, house: HouseId): number {
+  const bounds = getOccupiedBounds(board);
+  if (!bounds) return 0;
   let count = 0;
-  for (let r = 1; r <= 4; r++) {
-    for (let c = 1; c <= 4; c++) {
+  for (let r = bounds.minRow + 1; r <= bounds.maxRow - 1; r++) {
+    for (let c = bounds.minCol + 1; c <= bounds.maxCol - 1; c++) {
       const tile = getCell(board, r, c);
       if (tile && tile.house === house) count++;
     }
@@ -30,10 +33,15 @@ function scoreCenterControl(board: Board, house: HouseId): number {
 }
 
 function scoreOuterBorder(board: Board, house: HouseId): number {
+  const bounds = getOccupiedBounds(board);
+  if (!bounds) return 0;
   let count = 0;
-  for (let r = 0; r < BOARD_SIZE; r++) {
-    for (let c = 0; c < BOARD_SIZE; c++) {
-      if (r !== 0 && r !== BOARD_SIZE - 1 && c !== 0 && c !== BOARD_SIZE - 1) continue;
+  for (let r = bounds.minRow; r <= bounds.maxRow; r++) {
+    for (let c = bounds.minCol; c <= bounds.maxCol; c++) {
+      const onPerimeter =
+        r === bounds.minRow || r === bounds.maxRow ||
+        c === bounds.minCol || c === bounds.maxCol;
+      if (!onPerimeter) continue;
       const tile = getCell(board, r, c);
       if (tile && tile.house === house) count++;
     }
@@ -73,19 +81,9 @@ export function evaluateBoardAll(board: Board, objective: Objective): Map<HouseI
 
 // ── Expansion helpers ────────────────────────────────────────────────────────
 
-/** Get all valid cells where a tile can be placed. */
+/** Get all valid cells where a tile can be placed (dynamic-board rules). */
 export function getValidExpansionCells(board: Board): [number, number][] {
-  const cells: [number, number][] = [];
-  const empty = isBoardEmpty(board);
-  for (let r = 0; r < BOARD_SIZE; r++) {
-    for (let c = 0; c < BOARD_SIZE; c++) {
-      if (board[r][c] !== null) continue;
-      if (empty || isAdjacentToExisting(board, r, c)) {
-        cells.push([r, c]);
-      }
-    }
-  }
-  return cells;
+  return getLegalPlacementCells(board);
 }
 
 /** Simulate placing a tile and return the delta in score for the given house. */
@@ -109,8 +107,8 @@ export function simulateExpansion(
 /** Get all valid intrigue actions on the board (adjacent pairs, neither darkSideUsed). */
 export function getValidIntrigueActions(board: Board): IntrigueAction[] {
   const actions: IntrigueAction[] = [];
-  for (let r = 0; r < BOARD_SIZE; r++) {
-    for (let c = 0; c < BOARD_SIZE; c++) {
+  for (let r = 0; r < board.length; r++) {
+    for (let c = 0; c < board[r].length; c++) {
       const tileA = getCell(board, r, c);
       if (!tileA || tileA.darkSideUsed) continue;
       for (const [nr, nc] of getNeighbors(r, c)) {

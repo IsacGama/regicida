@@ -14,14 +14,17 @@ export interface AllyTile {
 // null = empty cell
 export type BoardCell = AllyTile | null;
 
-// Row-major: board[row][col], 0-indexed, size 6x6
+// Row-major: board[row][col], 0-indexed, sized VIRTUAL_BOARD_SIZE². The real
+// board is the bounding box of placed tiles (capped at 6×6); the first tile
+// anchors at the virtual center and the frame emerges around it.
 export type Board = BoardCell[][];
 
+// Positional objectives are measured relative to the final 6×6 bounding box.
 export type Objective =
-  | 'center_control' // most tiles in inner 2x2 (rows 2-3, cols 2-3)
-  | 'outer_border' // most tiles on the 6x6 perimeter
+  | 'center_control' // most tiles in the inner 4x4 of the bounding box
+  | 'outer_border' // most tiles on the bounding box perimeter
   | 'largest_group' // largest orthogonally-connected group of own tiles
-  | 'most_dispersion'; // tiles spread across the most distinct 3x3 quadrants (max 4)
+  | 'most_dispersion'; // most distinct groups (isolated tiles count individually)
 
 export interface Player {
   id: string; // socket.id

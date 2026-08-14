@@ -1,6 +1,6 @@
-import { Board, HouseId, HOUSES, BOARD_SIZE, Objective } from '@regicida/shared';
+import { Board, HouseId, HOUSES, Objective } from '@regicida/shared';
 import { ServerGameState, CoronationResult } from '@regicida/shared';
-import { findConnectedGroups, countGroupsPerHouse, getCell } from '../board';
+import { findConnectedGroups, countGroupsPerHouse, getCell, getOccupiedBounds } from '../board';
 import { getSuccessionRank } from '../succession';
 
 type Scores = Record<HouseId, number>;
@@ -9,11 +9,16 @@ function emptyScores(): Scores {
   return Object.fromEntries(HOUSES.map(h => [h, 0])) as Scores;
 }
 
+// The board forms dynamically, so "center" and "border" are measured relative
+// to the bounding box of placed tiles (a full 6×6 once all 36 are down).
+
 function scoreCenterControl(board: Board, lightOnly: boolean): Scores {
   const scores = emptyScores();
-  // Inner 4x4 (excludes the outer border): rows 1-4, cols 1-4
-  for (let r = 1; r <= 4; r++) {
-    for (let c = 1; c <= 4; c++) {
+  const bounds = getOccupiedBounds(board);
+  if (!bounds) return scores;
+  // Inner region: bounding box inset by 1 on every side (4x4 on a full board)
+  for (let r = bounds.minRow + 1; r <= bounds.maxRow - 1; r++) {
+    for (let c = bounds.minCol + 1; c <= bounds.maxCol - 1; c++) {
       const tile = getCell(board, r, c);
       if (!tile) continue;
       if (lightOnly && tile.face !== 'light') continue;
@@ -25,9 +30,14 @@ function scoreCenterControl(board: Board, lightOnly: boolean): Scores {
 
 function scoreOuterBorder(board: Board, lightOnly: boolean): Scores {
   const scores = emptyScores();
-  for (let r = 0; r < BOARD_SIZE; r++) {
-    for (let c = 0; c < BOARD_SIZE; c++) {
-      if (r !== 0 && r !== BOARD_SIZE - 1 && c !== 0 && c !== BOARD_SIZE - 1) continue;
+  const bounds = getOccupiedBounds(board);
+  if (!bounds) return scores;
+  for (let r = bounds.minRow; r <= bounds.maxRow; r++) {
+    for (let c = bounds.minCol; c <= bounds.maxCol; c++) {
+      const onPerimeter =
+        r === bounds.minRow || r === bounds.maxRow ||
+        c === bounds.minCol || c === bounds.maxCol;
+      if (!onPerimeter) continue;
       const tile = getCell(board, r, c);
       if (!tile) continue;
       if (lightOnly && tile.face !== 'light') continue;

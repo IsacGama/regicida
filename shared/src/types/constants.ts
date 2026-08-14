@@ -1,4 +1,10 @@
 export const BOARD_SIZE = 6;
+// The board has no fixed frame: tiles form it dynamically, constrained to a
+// BOARD_SIZE×BOARD_SIZE bounding box. Positions live on a virtual grid big
+// enough to fit any 6×6 window around the first tile, which is anchored at
+// the virtual center.
+export const VIRTUAL_BOARD_SIZE = BOARD_SIZE * 2 - 1; // 11
+export const VIRTUAL_CENTER = BOARD_SIZE - 1; // 5
 export const HOUSES = ['A', 'B', 'C', 'D', 'E', 'F'] as const;
 export const MAX_PLAYERS = 6;
 export const TILES_PER_HOUSE = 6;

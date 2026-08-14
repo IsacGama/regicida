@@ -1,9 +1,10 @@
-import { PlayExpansionPayload } from '@regicida/shared';
+import { PlayExpansionPayload, VIRTUAL_CENTER } from '@regicida/shared';
 import { ServerGameState } from '@regicida/shared';
 import {
   inBounds,
   isAdjacentToExisting,
   isBoardEmpty,
+  isLegalPlacement,
   setCell,
 } from '../board';
 
@@ -14,7 +15,8 @@ export type ExpansionError =
   | 'PILE_EMPTY'
   | 'OUT_OF_BOUNDS'
   | 'CELL_OCCUPIED'
-  | 'NOT_ADJACENT';
+  | 'NOT_ADJACENT'
+  | 'EXCEEDS_LIMIT';
 
 export function validateExpansion(
   state: ServerGameState,
@@ -28,13 +30,16 @@ export function validateExpansion(
   if (!pile) return 'INVALID_PILE';
   if (!pile.visibleTile) return 'PILE_EMPTY';
 
+  // The first tile has no absolute position — it becomes the board's origin
+  // (normalized to the virtual center in applyExpansion), so any target is fine.
+  if (isBoardEmpty(state.board)) return null;
+
   const { boardRow: r, boardCol: c } = payload;
   if (!inBounds(r, c)) return 'OUT_OF_BOUNDS';
   if (state.board[r][c] !== null) return 'CELL_OCCUPIED';
-
-  if (!isBoardEmpty(state.board) && !isAdjacentToExisting(state.board, r, c)) {
-    return 'NOT_ADJACENT';
-  }
+  if (!isAdjacentToExisting(state.board, r, c)) return 'NOT_ADJACENT';
+  // Adjacent and free, so the only way isLegalPlacement rejects is the 6×6 cap
+  if (!isLegalPlacement(state.board, r, c)) return 'EXCEEDS_LIMIT';
 
   return null;
 }
@@ -47,8 +52,11 @@ export function applyExpansion(
   const pile = state.piles[payload.pileIndex];
   const tile = pile.visibleTile!;
 
-  // Place tile on board
-  setCell(state.board, payload.boardRow, payload.boardCol, tile);
+  // First tile anchors the board at the virtual center regardless of the
+  // requested cell — it has no absolute position until neighbors define one.
+  const row = isBoardEmpty(state.board) ? VIRTUAL_CENTER : payload.boardRow;
+  const col = isBoardEmpty(state.board) ? VIRTUAL_CENTER : payload.boardCol;
+  setCell(state.board, row, col, tile);
 
   // Draw next tile for this pile
   if (pile.faceDownTiles.length > 0) {
