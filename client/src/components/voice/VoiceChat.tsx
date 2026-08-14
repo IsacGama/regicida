@@ -13,7 +13,7 @@ interface VoiceChatProps {
 export function VoiceChat({ roomId, myId, players }: VoiceChatProps) {
   const { joined, muted, voicePeers, speaking, join, leave, toggleMute, error } = useVoiceChat(roomId);
   const [open, setOpen] = useState(false);
-  const dock = useCornerDock('regicida.dock.voice', 'bl');
+  const dock = useCornerDock('regicida.dock.voice', 'br');
 
   const nameOf = (id: string) => {
     if (id === myId || id === 'me') {
@@ -37,7 +37,7 @@ export function VoiceChat({ roomId, myId, players }: VoiceChatProps) {
         dock.dragging ? 'dock-dragging' : '',
         joined ? 'voice-active' : '',
       ].filter(Boolean).join(' ')}
-      style={dock.dragStyle}
+      style={dock.style}
     >
       <button
         className={`voice-toggle${someoneSpeaking && joined ? ' voice-speaking-ring' : ''}`}

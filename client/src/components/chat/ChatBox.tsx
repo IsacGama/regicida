@@ -85,7 +85,7 @@ export function ChatBox({ roomId, myId }: ChatBoxProps) {
         dock.dragging ? 'dock-dragging' : '',
         open ? 'chat-open' : '',
       ].filter(Boolean).join(' ')}
-      style={dock.dragStyle}
+      style={dock.style}
     >
       <button
         className="chat-toggle"
