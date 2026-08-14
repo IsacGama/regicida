@@ -1,0 +1,108 @@
+# Deploy do Regicida no cluster single-node (mesma infra do restante do servidor:
+# ingress-nginx em hostNetwork + cert-manager com ClusterIssuer letsencrypt-prod).
+#
+# A imagem é buildada localmente e importada direto no containerd do node
+# (não há registry), por isso imagePullPolicy: Never:
+#
+#   docker build -t regicida:latest .
+#   docker save regicida:latest -o /tmp/regicida.tar
+#   ctr -n k8s.io images import /tmp/regicida.tar
+#   kubectl apply -f k8s/deploy.yaml
+#   kubectl -n regicida rollout restart deployment/regicida   # em updates
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: regicida
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: regicida
+  namespace: regicida
+  labels:
+    app: regicida
+spec:
+  # Estado das salas vive em memória no processo — precisa ser réplica única.
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: regicida
+  template:
+    metadata:
+      labels:
+        app: regicida
+    spec:
+      containers:
+        - name: regicida
+          image: docker.io/library/regicida:latest
+          imagePullPolicy: Never
+          ports:
+            - name: http
+              containerPort: 3001
+          env:
+            - name: PORT
+              value: "3001"
+            - name: NODE_ENV
+              value: production
+          resources:
+            requests:
+              cpu: 25m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /
+              port: http
+            initialDelaySeconds: 15
+            periodSeconds: 20
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: regicida
+  namespace: regicida
+spec:
+  selector:
+    app: regicida
+  ports:
+    - name: http
+      port: 3001
+      targetPort: http
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: regicida
+  namespace: regicida
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+    # Socket.IO: conexões WebSocket longas não podem cair no timeout padrão de 60s
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts:
+        - regicida.isacgama.tech
+      secretName: regicida-tls
+  rules:
+    - host: regicida.isacgama.tech
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: regicida
+                port:
+                  number: 3001

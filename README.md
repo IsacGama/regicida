@@ -43,6 +43,18 @@ Jogo de tabuleiro estratégico multiplayer em tempo real para navegador. 2 a 6 j
 - Cada ficha tem **dois lados**: claro (face da Casa visível) e escuro (face virada)
 - Uma ficha virada ao lado escuro é **imune** a ações de intriga futuras
 
+### Formação do Tabuleiro
+
+O tabuleiro **não tem moldura fixa** — ele se forma dinamicamente:
+
+- A **primeira ficha não tem posição**: ela é simplesmente a origem do tabuleiro
+- Cada ficha seguinte deve encostar (ortogonalmente) em alguma já colocada
+- O retângulo que envolve as fichas **nunca pode passar de 6×6**: quando uma
+  linha ou coluna atinge 6 fichas de extensão, aquela dimensão trava e o
+  tabuleiro só cresce na outra
+- Com as 36 fichas colocadas, o resultado é sempre um 6×6 completamente
+  preenchido — e é sobre esse retângulo final que centro e borda são medidos
+
 ### Pilhas
 
 - As fichas são embaralhadas em **3 pilhas** de 12 face para baixo
@@ -240,7 +252,7 @@ LOBBY → SETUP → EXPANSION → INTRIGUE → CORONATION → ASSASSINATION → 
 |------|-----------|
 | **LOBBY** | Anfitrião cria sala, jogadores entram. Host escolhe objetivo e inicia. |
 | **SETUP** | Servidor atribui casas, cria 36 fichas, monta 3 pilhas, sorteia ordem. |
-| **EXPANSION** | Em turnos, cada jogador escolhe uma pilha e coloca a ficha no tabuleiro (adjacente a alguma existente). Repete até as 36 fichas estarem no tabuleiro. |
+| **EXPANSION** | Em turnos, cada jogador escolhe uma pilha e coloca a ficha no tabuleiro (adjacente a alguma existente, respeitando o limite dinâmico de 6×6). Repete até as 36 fichas estarem no tabuleiro. |
 | **INTRIGUE** | Cada jogador recebe 3 ações. Uma ação = trocar duas fichas adjacentes + virar uma delas ao lado escuro. Fichas já no lado escuro são imunes. |
 | **CORONATION** | Pontuação calculada pelo objetivo da partida. Vencedor é coroado regente. Desempate: pontuação só de fichas claras → ordem de sucessão. |
 | **ASSASSINATION** | Votação secreta: eliminar o regente ou não. Se sobreviver, regente vence. Se eliminado, os que votaram contra o regente vencem. |
@@ -376,6 +388,25 @@ Após subir, acesse:
 
 - Local: `http://localhost`
 - Com domínio: `https://seu-dominio.com`
+
+### Deploy no Kubernetes (cluster próprio)
+
+Para o cluster single-node com ingress-nginx + cert-manager (`letsencrypt-prod`),
+os manifests estão em `k8s/deploy.yaml` (Namespace + Deployment + Service +
+Ingress com TLS em `regicida.isacgama.tech`).
+
+Sem registry: a imagem é buildada local e importada direto no containerd do node:
+
+```bash
+docker build -t regicida:latest .
+docker save regicida:latest -o /tmp/regicida.tar
+sudo ctr -n k8s.io images import /tmp/regicida.tar
+kubectl apply -f k8s/deploy.yaml
+# em updates de imagem:
+kubectl -n regicida rollout restart deployment/regicida
+```
+
+Réplica única por design (o estado das salas vive em memória no processo).
 
 ### Deploy no EasyPanel (Traefik externo)
 
