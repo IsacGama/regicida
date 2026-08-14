@@ -1,18 +1,14 @@
 /* ── Chat Widget ─────────────────────────────────────────────────── */
 
+/* Corner position + stack direction come from the .dock-* classes */
 .chat-widget {
-  position: fixed;
-  bottom: 20px;
-  right: 20px;
-  z-index: 1000;
   display: flex;
-  flex-direction: column;
-  align-items: flex-end;
   gap: 8px;
 }
 
 /* Toggle button */
 .chat-toggle {
+  touch-action: none; /* draggable handle */
   width: 48px;
   height: 48px;
   border-radius: 50%;

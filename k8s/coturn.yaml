@@ -1,0 +1,75 @@
+# TURN relay (coturn) para o chat de voz — cobre os ~15% de jogadores atrás de
+# NAT restritivo onde o P2P via STUN falha.
+#
+# hostNetwork: TURN precisa de UDP direto no IP público do node; o relay não
+# funciona atrás do ingress HTTP.
+#
+# Antes de aplicar, crie o secret compartilhado (mesmo valor vai ao app, que
+# emite credenciais efêmeras via /api/turn-credentials):
+#
+#   SECRET=$(openssl rand -hex 32)
+#   kubectl -n regicida create secret generic turn-shared-secret \
+#     --from-literal=TURN_SECRET="$SECRET"
+#
+# Firewall (OCI Security List / NSG) — liberar no IP público:
+#   - 3478/udp e 3478/tcp  (STUN/TURN)
+#   - 49160–49200/udp      (faixa de relay)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: coturn
+  namespace: regicida
+  labels:
+    app: coturn
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: coturn
+  template:
+    metadata:
+      labels:
+        app: coturn
+    spec:
+      hostNetwork: true
+      dnsPolicy: ClusterFirstWithHostNet
+      containers:
+        - name: coturn
+          image: coturn/coturn:4.6-alpine
+          args:
+            - -n                       # sem arquivo de config; só flags
+            - --log-file=stdout
+            - --fingerprint
+            - --realm=regicida.isacgama.tech
+            - --listening-port=3478
+            - --listening-ip=0.0.0.0
+            - --external-ip=163.176.164.68/10.0.0.125
+            - --min-port=49160
+            - --max-port=49200
+            - --use-auth-secret
+            - --static-auth-secret=$(TURN_SECRET)
+            - --no-tls
+            - --no-dtls
+            - --no-cli
+          env:
+            - name: TURN_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: turn-shared-secret
+                  key: TURN_SECRET
+          ports:
+            - name: turn-udp
+              containerPort: 3478
+              protocol: UDP
+            - name: turn-tcp
+              containerPort: 3478
+              protocol: TCP
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              cpu: 250m
+              memory: 128Mi

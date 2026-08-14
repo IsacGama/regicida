@@ -1,12 +1,26 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { socket } from '../socket/socket';
 
-const ICE_SERVERS: RTCConfiguration = {
-  iceServers: [
-    { urls: 'stun:stun.l.google.com:19302' },
-    { urls: 'stun:stun1.l.google.com:19302' },
-  ],
-};
+const STUN_SERVERS: RTCIceServer[] = [
+  { urls: 'stun:stun.l.google.com:19302' },
+  { urls: 'stun:stun1.l.google.com:19302' },
+];
+
+/**
+ * STUN gets ~85% of peers connected; the rest (symmetric/restrictive NATs)
+ * need a TURN relay. The server hands out ephemeral TURN credentials when a
+ * coturn is configured — when it isn't, this resolves to STUN-only.
+ */
+async function fetchIceServers(): Promise<RTCIceServer[]> {
+  try {
+    const res = await fetch('/api/turn-credentials');
+    if (!res.ok) return STUN_SERVERS;
+    const data = (await res.json()) as { iceServers?: RTCIceServer[] };
+    return [...STUN_SERVERS, ...(data.iceServers ?? [])];
+  } catch {
+    return STUN_SERVERS;
+  }
+}
 
 type VoiceSignal =
   | { type: 'offer';  sdp: RTCSessionDescriptionInit }
@@ -40,6 +54,7 @@ export function useVoiceChat(roomId: string | null): VoiceChatState {
   const peersRef        = useRef<Map<string, PeerEntry>>(new Map());
   const selfTimerRef    = useRef<ReturnType<typeof setInterval> | null>(null);
   const joinedRef       = useRef(false);
+  const iceServersRef   = useRef<RTCIceServer[]>(STUN_SERVERS);
 
   // ── Speaking detection ──────────────────────────────────────────────────
 
@@ -70,7 +85,7 @@ export function useVoiceChat(roomId: string | null): VoiceChatState {
 
     if (peersRef.current.has(targetId)) return; // already connected
 
-    const pc = new RTCPeerConnection(ICE_SERVERS);
+    const pc = new RTCPeerConnection({ iceServers: iceServersRef.current });
     stream.getTracks().forEach(t => pc.addTrack(t, stream));
 
     pc.onicecandidate = (e) => {
@@ -182,7 +197,11 @@ export function useVoiceChat(roomId: string | null): VoiceChatState {
     setError(null);
 
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+      const [stream, iceServers] = await Promise.all([
+        navigator.mediaDevices.getUserMedia({ audio: true, video: false }),
+        fetchIceServers(),
+      ]);
+      iceServersRef.current = iceServers;
       localStreamRef.current = stream;
       joinedRef.current = true;
       setJoined(true);

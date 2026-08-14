@@ -798,3 +798,26 @@ html, body {
     scroll-behavior: auto !important;
   }
 }
+
+/* ── Corner-dockable floating widgets (chat + voice) ─────────────── */
+/* Widgets are dragged by their round toggle button and snap to the
+   nearest screen corner on release (persisted per widget). */
+.dock-tl, .dock-tr, .dock-bl, .dock-br {
+  position: fixed;
+  z-index: 1000;
+}
+
+.dock-tl { top: 16px; left: 16px; flex-direction: column; align-items: flex-start; }
+.dock-tr { top: 16px; right: 16px; flex-direction: column; align-items: flex-end; }
+.dock-bl { bottom: 16px; left: 16px; flex-direction: column-reverse; align-items: flex-start; }
+.dock-br { bottom: 16px; right: 16px; flex-direction: column-reverse; align-items: flex-end; }
+
+.dock-dragging {
+  z-index: 2000;
+  opacity: 0.88;
+  cursor: grabbing;
+}
+
+.dock-dragging * {
+  cursor: grabbing !important;
+}

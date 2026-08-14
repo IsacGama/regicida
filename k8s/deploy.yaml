@@ -46,6 +46,17 @@ spec:
               value: "3001"
             - name: NODE_ENV
               value: production
+            # TURN p/ voz: emite credenciais efêmeras em /api/turn-credentials.
+            # O secret é o mesmo do coturn (ver k8s/coturn.yaml); opcional —
+            # sem ele o cliente cai em STUN-only, comportamento anterior.
+            - name: TURN_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: turn-shared-secret
+                  key: TURN_SECRET
+                  optional: true
+            - name: TURN_URLS
+              value: "turn:turn.isacgama.tech:3478?transport=udp,turn:turn.isacgama.tech:3478?transport=tcp"
           resources:
             requests:
               cpu: 25m

@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { ChatMessagePayload } from '@regicida/shared';
 import { socket } from '../../socket/socket';
+import { useCornerDock } from '../../hooks/useCornerDock';
 import { encryptMessage, decryptMessage } from '../../crypto/chat';
 import './chat.css';
 
@@ -23,6 +24,7 @@ export function ChatBox({ roomId, myId }: ChatBoxProps) {
   const [open, setOpen] = useState(false);
   const [unread, setUnread] = useState(0);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const dock = useCornerDock('regicida.dock.chat', 'br');
 
   useEffect(() => {
     const handler = async (payload: ChatMessagePayload) => {
@@ -76,8 +78,24 @@ export function ChatBox({ roomId, myId }: ChatBoxProps) {
   };
 
   return (
-    <div className={`chat-widget ${open ? 'chat-open' : ''}`}>
-      <button className="chat-toggle" onClick={() => setOpen(o => !o)}>
+    <div
+      className={[
+        'chat-widget',
+        `dock-${dock.corner}`,
+        dock.dragging ? 'dock-dragging' : '',
+        open ? 'chat-open' : '',
+      ].filter(Boolean).join(' ')}
+      style={dock.dragStyle}
+    >
+      <button
+        className="chat-toggle"
+        onPointerDown={dock.onPointerDown}
+        onClick={() => {
+          if (dock.consumeDrag()) return;
+          setOpen(o => !o);
+        }}
+        title="Chat da sala (arraste para mover)"
+      >
         💬
         {unread > 0 && <span className="chat-badge">{unread}</span>}
       </button>
