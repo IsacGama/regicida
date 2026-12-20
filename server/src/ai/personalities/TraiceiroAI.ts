@@ -2,7 +2,6 @@
  * Traiçoeiro (Blefador) — Bluffs by favoring another house.
  * Expansion: places other houses' tiles in good spots to misdirect.
  * Intrigue: first 2 actions favor a decoy house, 3rd action benefits self.
- * Assassination: votes unpredictably.
  */
 import { IAIStrategy, ExpansionChoice } from '../AIPersonality';
 import { ServerGameState } from '@regicida/shared';
@@ -110,20 +109,5 @@ export class TraiceiroAI implements IAIStrategy {
       }
     }
     return bestAction;
-  }
-
-  chooseAssassinationVote(state: ServerGameState, myPlayerId: string): string {
-    const others = state.players.filter(
-      p => !p.isNeutral && !p.isEliminated && p.id !== myPlayerId
-    );
-    if (others.length === 0) return 'neutral';
-
-    // Unpredictable: 33% regent, 33% random, 33% neutral
-    const roll = Math.random();
-    if (roll < 0.33 && state.regentPlayerId && state.regentPlayerId !== myPlayerId) {
-      return state.regentPlayerId;
-    }
-    if (roll < 0.66) return pick(others).id;
-    return 'neutral';
   }
 }

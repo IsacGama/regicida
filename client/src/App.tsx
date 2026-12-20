@@ -1,5 +1,6 @@
 import React, { useReducer, useEffect, useState } from 'react';
 import { socket } from './socket/socket';
+import { RoomSession } from './socket/roomSession';
 import { gameReducer, initialState } from './store/gameStore';
 import { Lobby } from './components/lobby/Lobby';
 import { GameBoard } from './components/board/Board';
@@ -16,33 +17,17 @@ export default function App() {
   const [store, dispatch] = useReducer(gameReducer, initialState);
   const [selectedPile, setSelectedPile] = useState<0 | 1 | 2 | null>(null);
 
-  useEffect(() => {
-    socket.on('connect', () => dispatch({ type: 'SET_CONNECTED', connected: true }));
-    socket.on('disconnect', () => dispatch({ type: 'SET_CONNECTED', connected: false }));
-    socket.on('game_state', state => {
-      dispatch({ type: 'GAME_STATE', state });
-      // Save reconnect token if this is the first state we receive
-      if (state.myId && !store.reconnectToken) {
-        // Token is embedded in the game_state for reconnection — handled separately
-      }
-    });
-    socket.on('phase_change', ({ phase, message }) => {
-      dispatch({ type: 'PHASE_CHANGE', phase, message });
-      setSelectedPile(null); // reset pile selection on phase change
-    });
-    socket.on('error', ({ message }) => dispatch({ type: 'ERROR', message }));
+  const [session] = useState(() =>
+    new RoomSession(socket, `regicida.seat:${import.meta.env.VITE_SERVER_URL || 'local'}`));
+  const { gameState, connected } = store;
+  useEffect(() => session.listen(dispatch), [session]);
+  useEffect(() => { setSelectedPile(null); }, [connected, gameState?.phase]);
 
-    return () => {
-      socket.off('connect');
-      socket.off('disconnect');
-      socket.off('game_state');
-      socket.off('phase_change');
-      socket.off('error');
-    };
-  }, []);
-
-  // Show game view as soon as we have state (LOBBY phase = waiting room)
-  const isInGame = store.gameState !== null;
+  const leave = () => {
+    if (gameState && gameState.phase !== 'LOBBY' && gameState.phase !== 'FINISHED'
+        && !window.confirm('Sair da partida? Você perderá seu lugar na mesa.')) return;
+    session.leave(dispatch);
+  };
 
   return (
     <div className="app">
@@ -59,38 +44,41 @@ export default function App() {
         />
       )}
 
-      {!isInGame ? (
-        <Lobby
-          connected={store.connected}
-          reconnectToken={store.reconnectToken}
-          onTokenReceived={token => dispatch({ type: 'SET_RECONNECT_TOKEN', token })}
-        />
+      {!connected && session.roomId ? (
+        <div className="lobby">
+          <div className="lobby-card">
+            <p className="connect-banner" role="status">Retomando a sala {session.roomId}…</p>
+            <button className="btn" onClick={leave}>Sair da sala</button>
+          </div>
+        </div>
+      ) : !gameState || !connected ? (
+        <Lobby connected={connected} />
       ) : (
         <div className="game-layout">
-          <HUD gameState={store.gameState!} />
+          <HUD gameState={gameState} onLeave={leave} />
           <div className="game-main">
-            {store.gameState!.phase === 'LOBBY' ? (
-              <LobbyRoom gameState={store.gameState!} />
+            {gameState.phase === 'LOBBY' ? (
+              <LobbyRoom gameState={gameState} />
             ) : (
               <>
                 <GameBoard
-                  gameState={store.gameState!}
+                  gameState={gameState}
                   selectedPile={selectedPile}
                   onPileUsed={() => setSelectedPile(null)}
                 />
                 <PhasePanel
-                  gameState={store.gameState!}
+                  gameState={gameState}
                   selectedPile={selectedPile}
                   onSelectPile={setSelectedPile}
                 />
               </>
             )}
           </div>
-          <ChatBox roomId={store.gameState!.roomId} myId={store.gameState!.myId} />
+          <ChatBox roomId={gameState.roomId} myId={gameState.myId} />
           <VoiceChat
-            roomId={store.gameState!.roomId}
-            myId={store.gameState!.myId}
-            players={store.gameState!.players}
+            roomId={gameState.roomId}
+            myId={gameState.myId}
+            players={gameState.players}
           />
         </div>
       )}

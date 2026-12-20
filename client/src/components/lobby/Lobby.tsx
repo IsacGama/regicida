@@ -5,8 +5,6 @@ import '../../styles/global.css';
 
 interface LobbyProps {
   connected: boolean;
-  reconnectToken: string | null;
-  onTokenReceived: (token: string) => void;
 }
 
 type Tab = 'create' | 'join' | 'browse';
@@ -83,7 +81,7 @@ function phaseLabelPt(phase: string): string {
   return map[phase] ?? phase;
 }
 
-export function Lobby({ connected, reconnectToken, onTokenReceived }: LobbyProps) {
+export function Lobby({ connected }: LobbyProps) {
   const [tab, setTab] = useState<Tab>('create');
 
   // Shared across tabs
@@ -110,11 +108,6 @@ export function Lobby({ connected, reconnectToken, onTokenReceived }: LobbyProps
   const [browsePasswords, setBrowsePasswords] = useState<Record<string, string>>({});
   const [browseJoining, setBrowseJoining] = useState<string | null>(null);
 
-  // Auto-connect on mount
-  useEffect(() => {
-    if (!socket.connected) socket.connect();
-  }, []);
-
   // Listen to socket events relevant to the lobby
   useEffect(() => {
     const onRoomCreated = () => setCreating(false);
@@ -131,11 +124,13 @@ export function Lobby({ connected, reconnectToken, onTokenReceived }: LobbyProps
     socket.on('room_created', onRoomCreated);
     socket.on('room_list', onRoomList);
     socket.on('error', onError);
+    socket.on('disconnect', onError);
 
     return () => {
       socket.off('room_created', onRoomCreated);
       socket.off('room_list', onRoomList);
       socket.off('error', onError);
+      socket.off('disconnect', onError);
     };
   }, []);
 
@@ -157,7 +152,7 @@ export function Lobby({ connected, reconnectToken, onTokenReceived }: LobbyProps
   // ── Actions ───────────────────────────────────────────────────────────────
 
   const handleCreate = () => {
-    if (!displayName.trim() || creating) return;
+    if (!socket.connected || !displayName.trim() || creating) return;
     setCreating(true);
     socket.emit('create_room', {
       roomId: createCode.trim().toUpperCase() || undefined,
@@ -166,23 +161,21 @@ export function Lobby({ connected, reconnectToken, onTokenReceived }: LobbyProps
       isPublic,
       password: (showCreatePwd && createPassword.trim()) ? createPassword.trim() : undefined,
       objective: selectedObjective,
-      reconnectToken: reconnectToken ?? undefined,
     });
   };
 
   const handleJoin = () => {
-    if (!displayName.trim() || !joinCode.trim() || joining) return;
+    if (!socket.connected || !displayName.trim() || !joinCode.trim() || joining) return;
     setJoining(true);
     socket.emit('join_room', {
       roomId: joinCode.trim().toUpperCase(),
       displayName: displayName.trim(),
       password: joinPassword.trim() || undefined,
-      reconnectToken: reconnectToken ?? undefined,
     });
   };
 
   const handleBrowseJoin = (roomId: string, hasPassword: boolean) => {
-    if (!displayName.trim()) return;
+    if (!socket.connected || !displayName.trim()) return;
     // If room has a password and we haven't expanded it yet, expand first
     if (hasPassword && expandedRoom !== roomId) {
       setExpandedRoom(roomId);
@@ -193,7 +186,6 @@ export function Lobby({ connected, reconnectToken, onTokenReceived }: LobbyProps
       roomId,
       displayName: displayName.trim(),
       password: browsePasswords[roomId]?.trim() || undefined,
-      reconnectToken: reconnectToken ?? undefined,
     });
   };
 

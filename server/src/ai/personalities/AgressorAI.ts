@@ -2,7 +2,6 @@
  * Agressor — Focuses on sabotaging opponents.
  * Expansion: places opponent tiles in bad positions.
  * Intrigue: all 3 actions target the leader, reducing their score.
- * Assassination: always votes against the regent.
  */
 import { IAIStrategy, ExpansionChoice } from '../AIPersonality';
 import { ServerGameState } from '@regicida/shared';
@@ -90,14 +89,5 @@ export class AgressorAI implements IAIStrategy {
     }
 
     return bestAction;
-  }
-
-  chooseAssassinationVote(state: ServerGameState, myPlayerId: string): string {
-    // Always vote against the regent (aggressive play)
-    if (state.regentPlayerId && state.regentPlayerId !== myPlayerId) {
-      return state.regentPlayerId;
-    }
-    // If we are the regent, vote neutral
-    return 'neutral';
   }
 }

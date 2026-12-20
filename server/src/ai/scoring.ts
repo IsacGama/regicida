@@ -2,81 +2,23 @@
  * Board evaluation utilities for AI decision-making.
  * Reuses scoring logic from coronation.ts to simulate outcomes.
  */
-import { Board, HouseId, Objective, AllyTile, IntrigueAction } from '@regicida/shared';
+import { Board, HouseId, HOUSES, Objective, AllyTile, IntrigueAction } from '@regicida/shared';
 import {
-  findConnectedGroups,
-  countGroupsPerHouse,
   getCell,
   setCell,
   cloneBoard,
   getLegalPlacementCells,
-  getOccupiedBounds,
   getNeighbors,
-  isAdjacent,
 } from '../game/board';
+import { computeScores } from '../game/phases/coronation';
 
-// ── Score computation (mirrors coronation.ts) ────────────────────────────────
-// Positional scores are relative to the bounding box of placed tiles, since
-// the board forms dynamically and only settles into its final 6×6 at the end.
-
-function scoreCenterControl(board: Board, house: HouseId): number {
-  const bounds = getOccupiedBounds(board);
-  if (!bounds) return 0;
-  let count = 0;
-  for (let r = bounds.minRow + 1; r <= bounds.maxRow - 1; r++) {
-    for (let c = bounds.minCol + 1; c <= bounds.maxCol - 1; c++) {
-      const tile = getCell(board, r, c);
-      if (tile && tile.house === house) count++;
-    }
-  }
-  return count;
-}
-
-function scoreOuterBorder(board: Board, house: HouseId): number {
-  const bounds = getOccupiedBounds(board);
-  if (!bounds) return 0;
-  let count = 0;
-  for (let r = bounds.minRow; r <= bounds.maxRow; r++) {
-    for (let c = bounds.minCol; c <= bounds.maxCol; c++) {
-      const onPerimeter =
-        r === bounds.minRow || r === bounds.maxRow ||
-        c === bounds.minCol || c === bounds.maxCol;
-      if (!onPerimeter) continue;
-      const tile = getCell(board, r, c);
-      if (tile && tile.house === house) count++;
-    }
-  }
-  return count;
-}
-
-function scoreLargestGroup(board: Board, house: HouseId): number {
-  const groups = findConnectedGroups(board);
-  return groups.get(house) ?? 0;
-}
-
-function scoreMostDispersion(board: Board, house: HouseId): number {
-  const groups = countGroupsPerHouse(board);
-  return groups.get(house) ?? 0;
-}
-
-/** Evaluate how many points a house has for a given objective on the board. */
 export function evaluateBoard(board: Board, objective: Objective, house: HouseId): number {
-  switch (objective) {
-    case 'center_control': return scoreCenterControl(board, house);
-    case 'outer_border': return scoreOuterBorder(board, house);
-    case 'largest_group': return scoreLargestGroup(board, house);
-    case 'most_dispersion': return scoreMostDispersion(board, house);
-  }
+  return computeScores(board, objective, false)[house];
 }
 
-/** Evaluate scores for ALL houses. */
 export function evaluateBoardAll(board: Board, objective: Objective): Map<HouseId, number> {
-  const scores = new Map<HouseId, number>();
-  const houses: HouseId[] = ['A', 'B', 'C', 'D', 'E', 'F'];
-  for (const h of houses) {
-    scores.set(h, evaluateBoard(board, objective, h));
-  }
-  return scores;
+  const scores = computeScores(board, objective, false);
+  return new Map(HOUSES.map(h => [h, scores[h]]));
 }
 
 // ── Expansion helpers ────────────────────────────────────────────────────────

@@ -2,7 +2,6 @@
  * Calculista — Plays subtly without drawing attention.
  * Expansion: positions tiles well but stays in the middle of rankings.
  * Intrigue: distributes actions between small self-benefit and mild sabotage.
- * Assassination: votes against whoever has the highest score (may not be regent).
  */
 import { IAIStrategy, ExpansionChoice } from '../AIPersonality';
 import { ServerGameState } from '@regicida/shared';
@@ -120,24 +119,5 @@ export class CalculistaAI implements IAIStrategy {
       }
     }
     return bestAction;
-  }
-
-  chooseAssassinationVote(state: ServerGameState, myPlayerId: string): string {
-    // Vote against the highest-scoring player (not necessarily the regent)
-    const scores = state.coronationResult?.scores;
-    if (!scores) return state.regentPlayerId !== myPlayerId ? (state.regentPlayerId ?? 'neutral') : 'neutral';
-
-    const activePlayers = state.players.filter(
-      p => !p.isNeutral && !p.isEliminated && p.id !== myPlayerId
-    );
-
-    if (activePlayers.length === 0) return 'neutral';
-
-    // Sort by score descending
-    const sorted = [...activePlayers].sort(
-      (a, b) => (scores[b.house] ?? 0) - (scores[a.house] ?? 0)
-    );
-
-    return sorted[0].id;
   }
 }

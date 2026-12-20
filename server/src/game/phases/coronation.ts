@@ -76,7 +76,7 @@ function scoreMostDispersion(board: Board, lightOnly: boolean): Scores {
   return scores;
 }
 
-function computeScores(board: Board, objective: Objective, lightOnly: boolean): Scores {
+export function computeScores(board: Board, objective: Objective, lightOnly: boolean): Scores {
   switch (objective) {
     case 'center_control': return scoreCenterControl(board, lightOnly);
     case 'outer_border': return scoreOuterBorder(board, lightOnly);

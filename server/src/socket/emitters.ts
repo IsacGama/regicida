@@ -1,14 +1,15 @@
 import { Server } from 'socket.io';
-import { ClientGameState, PublicPlayer } from '@regicida/shared';
-import { ServerGameState } from '@regicida/shared';
-import { ServerToClientEvents, ClientToServerEvents } from '@regicida/shared';
+import {
+  ClientGameState, PublicPlayer, Player, ServerToClientEvents, ClientToServerEvents, GamePhase,
+} from '@regicida/shared';
 import { GameInstance } from '../game/GameInstance';
+import { gameManager } from '../game/GameManager';
 
-function projectState(state: ServerGameState, playerId: string): ClientGameState {
-  const player = state.players.find(p => p.id === playerId);
-  const myHouse = player?.house ?? 'A';
-  const isHost = state.players.filter(p => !p.isNeutral)[0]?.id === playerId;
+type TypedServer = Server<ClientToServerEvents, ServerToClientEvents>;
 
+export function projectState(game: GameInstance, player: Player): ClientGameState {
+  const { state } = game;
+  const finished = state.phase === 'FINISHED';
   const publicPlayers: PublicPlayer[] = state.players
     .filter(p => !p.isNeutral)
     .map(p => ({
@@ -18,73 +19,85 @@ function projectState(state: ServerGameState, playerId: string): ClientGameState
       isConnected: p.isConnected,
       actionsRemaining: p.actionsRemaining,
       isBot: p.isBot,
-      house: state.phase === 'FINISHED' ? p.house : undefined,
+      isAutoPlaying: p.isAutoPlaying,
+      house: finished ? p.house : undefined,
     }));
-
-  const visibleTiles: [any, any, any] = [
-    state.piles[0]?.visibleTile ?? null,
-    state.piles[1]?.visibleTile ?? null,
-    state.piles[2]?.visibleTile ?? null,
-  ];
-
-  const pileCounts: [number, number, number] = [
-    state.piles[0]?.faceDownTiles.length ?? 0,
-    state.piles[1]?.faceDownTiles.length ?? 0,
-    state.piles[2]?.faceDownTiles.length ?? 0,
-  ];
-
-  const hasVoted = state.votes.some(v => v.voterId === playerId);
-
-  // Only reveal assassination result after the phase is FINISHED
-  const assassinationResult =
-    state.phase === 'FINISHED' || state.phase === 'ASSASSINATION'
-      ? state.assassinationResult
-      : null;
 
   return {
     roomId: state.roomId,
     phase: state.phase,
     players: publicPlayers,
-    myId: playerId,
-    myHouse,
+    myId: player.id,
+    reconnectToken: player.reconnectToken,
+    myHouse: player.house,
     board: state.board,
-    visibleTiles,
-    pileCounts,
+    visibleTiles: [
+      state.piles[0]?.visibleTile ?? null,
+      state.piles[1]?.visibleTile ?? null,
+      state.piles[2]?.visibleTile ?? null,
+    ],
+    pileCounts: [
+      state.piles[0]?.faceDownTiles.length ?? 0,
+      state.piles[1]?.faceDownTiles.length ?? 0,
+      state.piles[2]?.faceDownTiles.length ?? 0,
+    ],
     objective: state.objective,
     selectedObjective: state.selectedObjective,
-    isHost,
+    isHost: game.hostId === player.id,
     successionLine: state.successionLine,
     currentTurnPlayerId: state.currentTurnPlayerId,
     turnOrder: state.turnOrder,
-    regentPlayerId: state.phase === 'FINISHED'
-      ? state.regentPlayerId
-      : null, // hide regent until game ends
-    myActionsRemaining: player?.actionsRemaining ?? 0,
-    hasVoted,
-    coronationResult: state.coronationResult,
-    assassinationResult,
+    regentPlayerId: finished ? state.regentPlayerId : null,
+    myActionsRemaining: player.actionsRemaining,
+    hasVoted: state.votes.some(v => v.voterId === player.id),
+    coronationResult: finished || !state.coronationResult
+      ? state.coronationResult
+      : { ...state.coronationResult, rulingPlayerId: null },
+    assassinationResult: finished ? state.assassinationResult : null,
     intrigueRound: state.intrigueRound,
-    hasNeutralHouses: state.players.filter(p => !p.isNeutral).length < 6,
+    hasNeutralHouses: publicPlayers.length < 6,
   };
 }
 
-export function emitAll(
-  io: Server<ClientToServerEvents, ServerToClientEvents>,
-  game: GameInstance
-): void {
-  const { state } = game;
-  for (const player of state.players) {
+export function emitAll(io: TypedServer, game: GameInstance): void {
+  for (const player of game.state.players) {
     if (player.isNeutral || !player.isConnected || player.isBot) continue;
-    const clientState = projectState(state, player.id);
-    io.to(player.id).emit('game_state', clientState);
+    io.to(player.id).emit('game_state', projectState(game, player));
   }
 }
 
-export function emitToPlayer(
-  io: Server<ClientToServerEvents, ServerToClientEvents>,
-  game: GameInstance,
-  playerId: string
+// Human and AI actions must have the same observable effects. In particular,
+// the last voter can be a bot and must still trigger the results and cleanup.
+export function emitAction(
+  io: TypedServer, game: GameInstance, actorId: string, previous: GamePhase
 ): void {
-  const clientState = projectState(game.state, playerId);
-  io.to(playerId).emit('game_state', clientState);
+  const { state } = game;
+  const room = io.to(state.roomId);
+  if (previous === 'EXPANSION' || previous === 'INTRIGUE') {
+    room.emit('move_applied', { playerId: actorId, actionType: previous.toLowerCase() });
+  }
+  if (previous !== state.phase && state.phase === 'INTRIGUE') {
+    room.emit('phase_change', { phase: state.phase, message: 'Fase de Intriga!' });
+  }
+  if (previous !== state.phase && state.phase === 'ASSASSINATION') {
+    room.emit('coronation_result', { ...state.coronationResult!, rulingPlayerId: null });
+    room.emit('phase_change', { phase: state.phase, message: 'Fase de Assassinato! Vote com sabedoria.' });
+  }
+  emitAll(io, game);
+  if (state.phase !== 'FINISHED' || !state.assassinationResult) return;
+
+  const result = state.assassinationResult;
+  const winnerNames = result.winnerIds.map(id => game.getPlayer(id)!.displayName);
+  room.emit('assassination_result', result);
+  for (const player of state.players) {
+    if (player.isNeutral || !player.isConnected || player.isBot) continue;
+    // finalState still contains the player's personal reconnect token.
+    io.to(player.id).emit('game_finished', {
+      winnerIds: result.winnerIds,
+      winnerNames,
+      regentSurvived: result.regentSurvived,
+      finalState: projectState(game, player),
+    });
+  }
+  gameManager.scheduleFinishedCleanup(state.roomId);
 }

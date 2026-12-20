@@ -48,7 +48,7 @@ function IntrigueInfo({ gameState }: { gameState: ClientGameState }) {
       <div className="turn-info">
         {isMyTurn ? (
           <span className="your-turn">
-            ✦ Sua vez! — Rodadas restantes: {gameState.myActionsRemaining}
+            ✦ Sua vez! — Rodada {gameState.intrigueRound} de 3
           </span>
         ) : (
           <span className="waiting">
@@ -89,7 +89,7 @@ function IntrigueInfo({ gameState }: { gameState: ClientGameState }) {
 }
 
 function LobbyWaiting({ gameState }: { gameState: ClientGameState }) {
-  const isHost = gameState.players.length > 0 && gameState.players[0].id === gameState.myId;
+  const { isHost } = gameState;
   return (
     <div className="phase-panel">
       <h2 className="phase-title">Sala de Espera</h2>

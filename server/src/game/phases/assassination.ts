@@ -1,4 +1,4 @@
-import { VoteAssassinationPayload, VoteRecord } from '@regicida/shared';
+import { VoteAssassinationPayload, HOUSES } from '@regicida/shared';
 import { ServerGameState, AssassinationResult } from '@regicida/shared';
 
 export type VoteError =
@@ -19,9 +19,11 @@ export function validateVote(
 
   if (state.votes.some(v => v.voterId === voterId)) return 'ALREADY_VOTED';
 
-  if (payload.targetPlayerId !== 'neutral') {
+  if (payload.targetPlayerId === 'neutral') {
+    if (state.players.filter(p => !p.isNeutral).length >= HOUSES.length) return 'INVALID_TARGET';
+  } else {
     const target = state.players.find(p => p.id === payload.targetPlayerId);
-    if (!target || target.isEliminated) return 'INVALID_TARGET';
+    if (!target || target === voter || target.isNeutral || target.isEliminated) return 'INVALID_TARGET';
   }
 
   return null;
@@ -65,9 +67,8 @@ export function resolveAssassination(state: ServerGameState): AssassinationResul
     if (p) p.isEliminated = true;
   }
 
-  const regentSurvived = state.regentPlayerId
-    ? !eliminatedIds.includes(state.regentPlayerId)
-    : !eliminatedIds.includes('neutral');
+  // A neutral house has no player record to mark as eliminated.
+  const regentSurvived = (voteCounts.get(state.regentPlayerId ?? 'neutral') ?? 0) < threshold;
 
   let winnerIds: string[];
 

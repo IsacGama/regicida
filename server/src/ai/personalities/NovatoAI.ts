@@ -2,7 +2,6 @@
  * Novato (Iniciante) — Makes mistakes.
  * Expansion: mostly random, 30% chance of good placement.
  * Intrigue: random actions, can accidentally flip own tiles.
- * Assassination: votes semi-randomly.
  */
 import { IAIStrategy, ExpansionChoice } from '../AIPersonality';
 import { ServerGameState } from '@regicida/shared';
@@ -74,25 +73,5 @@ export class NovatoAI implements IAIStrategy {
 
     // 60% chance: random action
     return pick(actions);
-  }
-
-  chooseAssassinationVote(state: ServerGameState, myPlayerId: string): string {
-    const activePlayers = state.players.filter(p => !p.isNeutral && !p.isEliminated && !p.isBot);
-    const allTargets = state.players.filter(p => !p.isNeutral && !p.isEliminated);
-
-    // 40% chance: vote against regent (correct play)
-    if (Math.random() < 0.4 && state.regentPlayerId && state.regentPlayerId !== myPlayerId) {
-      return state.regentPlayerId;
-    }
-
-    // 30% chance: vote neutral
-    if (Math.random() < 0.5) return 'neutral';
-
-    // 30% chance: vote against a random player (could even be themselves in spirit;
-    // but we don't vote for ourselves — pick a random non-self player)
-    const others = allTargets.filter(p => p.id !== myPlayerId);
-    if (others.length > 0) return pick(others).id;
-
-    return 'neutral';
   }
 }

@@ -1,7 +1,8 @@
 import { HouseId, SuccessionEntry } from '@regicida/shared';
+import { shuffle } from './shuffle';
 
 export function buildSuccessionLine(houses: HouseId[]): SuccessionEntry[] {
-  const shuffled = [...houses].sort(() => Math.random() - 0.5);
+  const shuffled = shuffle(houses);
   return shuffled.map((house, i) => ({ house, rank: i + 1 }));
 }
 

@@ -64,7 +64,7 @@ export function ChatBox({ roomId, myId }: ChatBoxProps) {
     setInput('');
     try {
       const { iv, ciphertext } = await encryptMessage(roomId, text);
-      socket.emit('send_chat', { roomId, iv, ciphertext });
+      if (socket.connected && socket.id === myId) socket.emit('send_chat', { roomId, iv, ciphertext });
     } catch (e) {
       console.error('[chat] encrypt failed', e);
     }

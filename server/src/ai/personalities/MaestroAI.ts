@@ -2,7 +2,6 @@
  * Maestro (Gênio) — Plays optimally.
  * Expansion: picks the placement that maximizes its own score.
  * Intrigue: each action maximizes own score delta (greedy).
- * Assassination: if regent, votes neutral; otherwise votes against regent.
  */
 import { IAIStrategy, ExpansionChoice } from '../AIPersonality';
 import { ServerGameState } from '@regicida/shared';
@@ -82,13 +81,5 @@ export class MaestroAI implements IAIStrategy {
     }
 
     return bestAction;
-  }
-
-  chooseAssassinationVote(state: ServerGameState, myPlayerId: string): string {
-    // If I'm the regent, vote neutral (survive = win)
-    if (state.regentPlayerId === myPlayerId) return 'neutral';
-
-    // Otherwise, vote against the regent
-    return state.regentPlayerId ?? 'neutral';
   }
 }

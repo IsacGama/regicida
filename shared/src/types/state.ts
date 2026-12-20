@@ -58,6 +58,7 @@ export interface PublicPlayer {
   isConnected: boolean;
   actionsRemaining: number;
   isBot: boolean;
+  isAutoPlaying?: boolean; // temporary stand-in for a disconnected human
   house?: HouseId; // Only revealed when phase === 'FINISHED'
 }
 
@@ -66,6 +67,7 @@ export interface ClientGameState {
   phase: GamePhase;
   players: PublicPlayer[];
   myId: string;
+  reconnectToken: string; // private to this seat; never broadcast the projection
   myHouse: HouseId; // only the receiving player's house
   board: Board;
   visibleTiles: [AllyTile | null, AllyTile | null, AllyTile | null];

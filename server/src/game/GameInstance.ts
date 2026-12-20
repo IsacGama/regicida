@@ -1,23 +1,21 @@
 import { v4 as uuidv4 } from 'uuid';
 import {
   Player,
-  HouseId,
-  HOUSES,
   Objective,
   PlayExpansionPayload,
   VoteAssassinationPayload,
   IntrigueAction,
-  AIPersonality,
   AI_PERSONALITIES,
   BOT_NAME_POOL,
   MAX_PLAYERS,
 } from '@regicida/shared';
 import { ServerGameState } from '@regicida/shared';
 import { createEmptyBoard } from './board';
-import { runSetup, pickObjective } from './phases/setup';
+import { runSetup, pickObjective, isObjective } from './phases/setup';
 import { validateExpansion, applyExpansion } from './phases/expansion';
 import { validateIntrigue, applyIntrigue } from './phases/intrigue';
-import { runCoronation } from './phases/coronation';
+import { noteChoice, noteSwap } from '../ai/deduction';
+import { computeScores, runCoronation } from './phases/coronation';
 import { validateVote, applyVote, allVotesCast, resolveAssassination } from './phases/assassination';
 
 export interface RoomOptions {
@@ -31,10 +29,11 @@ export class GameInstance {
   state: ServerGameState;
 
   // Room metadata (not part of game state)
+  onClose?: () => void;
   roomName: string;
   isPublic: boolean;
   password: string | undefined;
-  selectedObjective: Objective | 'random';
+  selectedObjective: Objective;
   createdAt: number;
 
   constructor(roomId: string, options: RoomOptions = {}) {
@@ -43,7 +42,7 @@ export class GameInstance {
     this.password = options.password || undefined;
     // Resolve 'random' immediately so all clients see the chosen objective in the lobby
     const raw = options.objective ?? 'random';
-    const resolved: Objective = raw === 'random' ? pickObjective() : raw;
+    const resolved = isObjective(raw) ? raw : pickObjective();
     this.selectedObjective = resolved;
     this.createdAt = Date.now();
 
@@ -67,9 +66,14 @@ export class GameInstance {
     };
   }
 
+  get hostId(): string | undefined {
+    return this.state.players.find(p => !p.isBot && !p.isNeutral && p.isConnected)?.id;
+  }
+
   changeObjective(socketId: string, objective: Objective | 'random'): string | null {
     if (this.state.phase !== 'LOBBY') return 'Partida já iniciada';
-    if (this.state.players[0]?.id !== socketId) return 'Apenas o anfitrião pode mudar o objetivo';
+    if (this.hostId !== socketId) return 'Apenas o anfitrião pode mudar o objetivo';
+    if (objective !== 'random' && !isObjective(objective)) return 'Objetivo inválido';
     const resolved: Objective = objective === 'random' ? pickObjective() : objective;
     this.selectedObjective = resolved;
     this.state.selectedObjective = resolved;
@@ -133,10 +137,32 @@ export class GameInstance {
   }
 
   reconnectPlayer(socketId: string, token: string): Player | null {
-    const player = this.state.players.find(p => p.reconnectToken === token);
-    if (!player) return null;
+    const state = this.state;
+    const player = state.players.find(p => !p.isBot && p.reconnectToken === token);
+    if (!token || !player) return null;
+    const oldId = player.id;
+    const replace = (id: string) => id === oldId ? socketId : id;
     player.id = socketId;
     player.isConnected = true;
+    player.isAutoPlaying = false;
+
+    // Socket.IO allocates a fresh transport id on reconnect. Rebind every
+    // reference to this seat, including already submitted secret votes.
+    state.turnOrder = state.turnOrder.map(replace);
+    if (state.currentTurnPlayerId === oldId) state.currentTurnPlayerId = socketId;
+    if (state.regentPlayerId === oldId) state.regentPlayerId = socketId;
+    if (state.coronationResult?.rulingPlayerId === oldId) {
+      state.coronationResult.rulingPlayerId = socketId;
+    }
+    state.votes = state.votes.map(v => ({
+      voterId: replace(v.voterId), targetPlayerId: replace(v.targetPlayerId),
+    }));
+    const result = state.assassinationResult;
+    if (result) {
+      result.votes = [...state.votes];
+      result.eliminatedPlayerIds = result.eliminatedPlayerIds.map(replace);
+      result.winnerIds = result.winnerIds.map(replace);
+    }
     return player;
   }
 
@@ -146,21 +172,16 @@ export class GameInstance {
   }
 
   connectedPlayerCount(): number {
-    return this.state.players.filter(p => p.isConnected).length;
+    return this.state.players.filter(p => p.isConnected && !p.isBot && !p.isNeutral).length;
   }
 
   startGame(): string | null {
-    if (this.state.phase !== 'LOBBY') return 'Game already started';
-    if (this.state.players.length < 2) return 'Need at least 2 players';
-
-    // Pre-set the objective if the host chose a specific one (setup will respect it)
-    const useRandom = this.selectedObjective === 'random';
-    if (!useRandom) {
-      this.state.objective = this.selectedObjective as Objective;
-    }
+    if (this.state.phase !== 'LOBBY') return 'Partida já iniciada';
+    if (this.state.players.length < 2) return 'São necessários pelo menos dois participantes';
 
     this.state.phase = 'SETUP';
-    runSetup(this.state, useRandom);
+    this.state.objective = this.selectedObjective;
+    runSetup(this.state, false);
     this.state.phase = 'EXPANSION';
     return null;
   }
@@ -168,6 +189,10 @@ export class GameInstance {
   playExpansion(playerId: string, payload: PlayExpansionPayload): string | null {
     const err = validateExpansion(this.state, playerId, payload);
     if (err) return err;
+    const chosen = this.state.piles[payload.pileIndex].visibleTile!;
+    if (this.state.piles.some(p => p.visibleTile && p.visibleTile.house !== chosen.house)) {
+      noteChoice(this.getPlayer(playerId)!, chosen.house);
+    }
     applyExpansion(this.state, playerId, payload);
     return null;
   }
@@ -175,7 +200,9 @@ export class GameInstance {
   playIntrigue(playerId: string, action: IntrigueAction): string | null {
     const err = validateIntrigue(this.state, playerId, action);
     if (err) return err;
+    const before = computeScores(this.state.board, this.state.objective, false);
     applyIntrigue(this.state, playerId, action);
+    noteSwap(this.getPlayer(playerId)!, before, computeScores(this.state.board, this.state.objective, false));
     if (this.state.phase === 'CORONATION') {
       runCoronation(this.state);
     }

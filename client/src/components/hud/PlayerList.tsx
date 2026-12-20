@@ -31,6 +31,7 @@ export function PlayerList({ gameState }: PlayerListProps) {
               {player.isBot ? '🤖 ' : ''}
               {player.displayName}
               {isMe ? ' (você)' : ''}
+              {player.isAutoPlaying ? ' (IA)' : ''}
             </span>
             {isCurrentTurn && <span className="turn-badge">▶</span>}
             {player.isEliminated && <span className="eliminated-badge">✕</span>}

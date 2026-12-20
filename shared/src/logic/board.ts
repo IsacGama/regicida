@@ -22,7 +22,8 @@ export function createEmptyBoard(): Board {
 }
 
 export function inVirtualBounds(row: number, col: number): boolean {
-  return row >= 0 && row < VIRTUAL_BOARD_SIZE && col >= 0 && col < VIRTUAL_BOARD_SIZE;
+  return Number.isInteger(row) && Number.isInteger(col) &&
+    row >= 0 && row < VIRTUAL_BOARD_SIZE && col >= 0 && col < VIRTUAL_BOARD_SIZE;
 }
 
 export function isBoardEmpty(board: Board): boolean {

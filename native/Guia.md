@@ -1,0 +1,68 @@
+# Regicida · Guia de mesa
+
+**Linux x86-64 · Unreal Engine 5.7.4 · 2 a 6 participantes**
+
+## Primeira partida
+
+Na pasta deste guia, abra um terminal e execute `./Jogar.sh`. Mantenha as pastas `Linux`, `client` e `server` ao lado do lançador. A versão pronta usa Vulkan e inclui o jogo compilado. Para iniciar a mesa local, o lançador usa Node.js 18 ou mais recente, curl e flock do sistema.
+
+Escolha **Jogar contra a IA**. Você começa com dois adversários. Para mudar isso, entre antes em **Opções** e escolha de uma a cinco IAs. Essa opção usa as regras de uma mesa multijogador. Você também pode escolher o objetivo ou deixar o jogo sorteá-lo.
+
+Sua Casa aparece à direita. Só você sabe qual é. Tente fazê-la chegar ao trono sem se denunciar. Se outra Casa ganhar, ainda dá para vencer descobrindo quem a representa.
+
+## Como jogar
+
+1. **Expansão** · Na sua vez, clique no topo de uma das três pilhas e escolha um destino marcado com **+**. Você pode jogar fichas de qualquer Casa. As 36 fichas formarão um quadrado de 6 × 6.
+2. **Intriga** · Escolha duas fichas claras vizinhas, na horizontal ou na vertical. Clique novamente **na ficha que vai escurecer**. As duas trocam de lugar. A ficha escura fica bloqueada e continua pontuando. São três rodadas.
+3. **Coroação** · Confira os pontos e a Casa Regente. Em empate, o jogo reaplica o objetivo contando apenas as fichas claras. Se persistir, vale a linha de sucessão da esquerda para a direita.
+4. **Assassinato** · Vote em quem você acha que representa a Casa Regente. Escolha **Casa sem jogador** se achar que ela é neutra. A regência cai com um acerto em mesas de dois ou três participantes, ou dois acertos em mesas de quatro a seis. Entre quem acertou, vence a maior pontuação, com vitória compartilhada em empate. Se a regência sobreviver, vence seu representante. Se for neutra e sobreviver, ninguém vence.
+
+| Objetivo | O que a sua Casa deve fazer |
+| --- | --- |
+| Centro | Colocar mais fichas nas 16 posições internas. |
+| Bordas | Ocupar o perímetro do tabuleiro. |
+| Maior grupo | Unir o máximo de fichas em um único grupo. |
+| Dispersão | Formar o máximo de grupos separados. Uma ficha isolada já vale um grupo. |
+
+Nos grupos, diagonais não conectam fichas.
+
+## Controles
+
+| Ação | Controle |
+| --- | --- |
+| Selecionar pilha | Clique ou teclas **1**, **2**, **3** |
+| Colocar, trocar ou virar | Clique esquerdo |
+| Cancelar seleção | Clique direito |
+| Alternar vista aérea e perspectiva | **C** |
+| Aproximar e afastar | Roda do mouse |
+| Esconder ou revelar sua Casa | **H** |
+
+Em **Opções**, alterne entre os mapas **Costa do Reino** e **Mar das Estrelas**, reduza as animações ou ajuste a música e os efeitos. O mapa muda a aparência da sua mesa. O objetivo define como todos pontuam.
+
+## Jogar com outras pessoas
+
+**No mesmo computador** · Abra duas instâncias de `./Jogar.sh`. Na primeira, selecione **Criar mesa**, escolha privacidade, objetivo e senha opcional e clique em **Criar mesa**. Use **Copiar código** na sala de espera. Na outra janela, vá a **Entrar em mesa**, informe outro nome, cole o código e clique em **Entrar**. O anfitrião pode adicionar IAs antes de clicar em **Iniciar partida**. Use **H** para ocultar a identidade ao alternar janelas.
+
+**Na mesma rede** · Feche as janelas da partida local. No computador anfitrião, execute
+
+```bash
+REGICIDA_LAN=1 ./Jogar.sh
+```
+
+Crie uma mesa e compartilhe o código e o endereço do anfitrião, por exemplo `http://192.168.1.20:3097`. Use o endereço real da máquina. A conexão precisa estar liberada na rede local. Mantenha o jogo do anfitrião aberto. O convidado pode abrir esse endereço no navegador ou usar **Entrar em mesa** no cliente 3D. Ao mudar o endereço, clique em **Conectar** antes de entrar.
+
+**Pela internet** · Todos precisam acessar o mesmo servidor atualizado do Regicida, com HTTPS e suporte a WebSockets. O pacote não inclui hospedagem pública. Com um servidor já disponível, abra o jogo com o endereço dele, por exemplo
+
+```bash
+REGICIDA_SERVER=https://seu-dominio.example ./Jogar.sh
+```
+
+A lista de mesas públicas vale para o servidor escolhido. Chat de texto e voz estão disponíveis no cliente de navegador.
+
+## Se a conexão cair
+
+Mantenha a janela aberta para tentar reconectar. Se outra pessoa estiver na partida, o servidor reserva sua vaga por 45 segundos antes de uma IA assumir. Você pode retomar o controle ao reconectar. Sem pessoas conectadas, a sala em andamento expira em cinco minutos. Encerrar o servidor local fecha todas as salas. Se a porta estiver ocupada por outro programa, use `REGICIDA_PORT=3098 ./Jogar.sh` e ajuste o endereço dos convidados.
+
+---
+
+Adaptação do projeto de Isac Gama. Jogo de tabuleiro de [Roberto Pinheiro](https://pinheirobg.com/portfolio/regicida/). As fontes Cinzel e Lato acompanham as respectivas licenças em `Linux/Regicida/assets/fonts`.

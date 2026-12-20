@@ -22,6 +22,7 @@ class GameManager {
 
   delete(roomId: string): void {
     this.cancelCleanup(roomId);
+    this.rooms.get(roomId)?.onClose?.();
     this.rooms.delete(roomId);
   }
 
@@ -35,11 +36,11 @@ class GameManager {
   listPublicRooms(): RoomInfo[] {
     const result: RoomInfo[] = [];
     this.rooms.forEach((game, roomId) => {
-      if (game.isPublic && game.state.phase !== 'FINISHED') {
+      if (game.isPublic && game.state.phase !== 'FINISHED' && game.connectedPlayerCount() > 0) {
         result.push({
           roomId,
           roomName: game.roomName,
-          playerCount: game.state.players.filter(p => p.isConnected).length,
+          playerCount: game.state.players.length, // disconnected seats are still reserved
           maxPlayers: 6,
           phase: game.state.phase,
           hasPassword: !!game.password,
@@ -64,10 +65,10 @@ class GameManager {
   scheduleCleanup(roomId: string, delay = EMPTY_ROOM_TTL): void {
     this.cancelCleanup(roomId);
     const timer = setTimeout(() => {
-      this.rooms.delete(roomId);
-      this.cleanupTimers.delete(roomId);
+      this.delete(roomId);
       console.log(`[rooms] auto-closed room: ${roomId}`);
     }, delay);
+    timer.unref();
     this.cleanupTimers.set(roomId, timer);
   }
 

@@ -9,9 +9,10 @@ import '../../styles/hud.css';
 
 interface HUDProps {
   gameState: ClientGameState;
+  onLeave: () => void;
 }
 
-export function HUD({ gameState }: HUDProps) {
+export function HUD({ gameState, onLeave }: HUDProps) {
   const isLobby = gameState.phase === 'LOBBY';
 
   return (
@@ -39,6 +40,7 @@ export function HUD({ gameState }: HUDProps) {
               Iniciar Partida
             </button>
           )}
+          <button className="btn" type="button" onClick={onLeave}>Sair da sala</button>
         </div>
       </div>
       {!isLobby && (

@@ -1,60 +1,39 @@
-import { v4 as uuidv4 } from 'uuid';
 import {
   AllyTile,
-  HouseId,
+  Objective,
   HOUSES,
   TILES_PER_HOUSE,
   PILE_COUNT,
 } from '@regicida/shared';
-import { ServerGameState, Pile } from '@regicida/shared';
+import { ServerGameState } from '@regicida/shared';
+import { shuffle } from '../shuffle';
 import { buildSuccessionLine } from '../succession';
 import { createEmptyBoard } from '../board';
 
-function shuffle<T>(arr: T[]): T[] {
-  const a = [...arr];
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [a[i], a[j]] = [a[j], a[i]];
-  }
-  return a;
+const objectives: Objective[] = ['center_control', 'outer_border', 'largest_group', 'most_dispersion'];
+
+export function isObjective(value: unknown): value is Objective {
+  return objectives.some(objective => value === objective);
 }
 
-export function pickObjective(): ServerGameState['objective'] {
-  const objectives: ServerGameState['objective'][] = [
-    'center_control',
-    'outer_border',
-    'largest_group',
-    'most_dispersion',
-  ];
+export function pickObjective(): Objective {
   return objectives[Math.floor(Math.random() * objectives.length)];
 }
 
 export function runSetup(state: ServerGameState, useRandomObjective = true): void {
   const activePlayers = state.players.filter(p => !p.isNeutral);
-  const playerCount = activePlayers.length;
 
-  // Assign identities
-  const availableHouses = shuffle([...HOUSES] as HouseId[]);
+  const availableHouses = shuffle([...HOUSES]);
   activePlayers.forEach((player, i) => {
     player.house = availableHouses[i];
   });
 
-  // Neutral houses: any house not assigned to a real player
-  const assignedHouses = new Set(activePlayers.map(p => p.house));
-  const allHousesInPlay = [...HOUSES] as HouseId[];
-  // We use all 6 houses' tiles regardless; neutrals just have no player
-
-  // Build succession line using only player-assigned houses + neutral ones up to 6
-  state.successionLine = buildSuccessionLine(allHousesInPlay);
-
-  // Assign reconnect tokens
-  activePlayers.forEach(p => {
-    if (!p.reconnectToken) p.reconnectToken = uuidv4();
-  });
+  // Unassigned houses are neutral, but still score and take part in succession.
+  state.successionLine = buildSuccessionLine([...HOUSES]);
 
   // Create and shuffle all 36 tiles
   const allTiles: AllyTile[] = [];
-  for (const house of allHousesInPlay) {
+  for (const house of HOUSES) {
     for (let i = 1; i <= TILES_PER_HOUSE; i++) {
       allTiles.push({
         id: `${house}-${i}`,

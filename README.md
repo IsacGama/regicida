@@ -1,6 +1,12 @@
 # Regicida
 
-Jogo de tabuleiro estratégico multiplayer em tempo real para navegador. 2 a 6 jogadores competem pelo controle de um reino colocando e manipulando fichas em um tabuleiro 6×6, com objetivos variados, traições, chat criptografado e voz.
+Jogo de estratégia e blefe para 2 a 6 participantes. O cliente 3D para Linux em Unreal Engine 5.7.4 e o cliente web compartilham o servidor de partidas. É possível jogar contra a IA ou combinar pessoas e bots na mesma mesa.
+
+## Versão 3D
+
+- **Pacote Linux pronto** · Abra `./Jogar.sh` na pasta do pacote e selecione **Jogar contra a IA**. Consulte o [guia da mesa](native/Guia.md) para os controles, regras e convites.
+- **Desenvolvimento** · Consulte a [preparação do projeto Unreal](native/README.md) e o [protocolo de partidas](server/README.md). As instruções de instalação web abaixo continuam válidas.
+- **Verificação** · Com as dependências instaladas, execute `npm test` para compilar os três workspaces e validar regras e conexões.
 
 ---
 
@@ -73,7 +79,7 @@ A pontuação fica ao redor do tabuleiro em 7 posições:
        [ 5 ]       [ 6 ]
 ```
 
-Antes da coroação, todas as fichas das Casas ficam na posição 0 (em ordem de sucessão — usada para desempate). Após a coroação, cada Casa migra para a posição correspondente à sua pontuação.
+A versão web mostra a pontuação em uma trilha. Na mesa 3D, os brasões à direita indicam a ordem de sucessão. A tela de coroação permite comparar os pontos de cada Casa, incluindo a contagem só de fichas claras.
 
 ---
 
@@ -83,7 +89,8 @@ Antes da coroação, todas as fichas das Casas ficam na posição 0 (em ordem de
 regicida/
 ├── shared/   → Tipos TypeScript compartilhados (entidades, eventos, estado)
 ├── server/   → API + WebSocket (Express + Socket.IO)
-└── client/   → Interface do jogo (React + Vite)
+├── client/   → Interface do jogo (React + Vite)
+└── native/   → Cliente 3D Linux (Unreal Engine 5.7.4, C++)
 ```
 
 O `shared` é compilado primeiro e os outros dois pacotes o consomem como dependência local via npm workspaces. Em desenvolvimento, o client aponta diretamente para o source TypeScript do shared via alias do Vite.
@@ -255,7 +262,7 @@ LOBBY → SETUP → EXPANSION → INTRIGUE → CORONATION → ASSASSINATION → 
 | **EXPANSION** | Em turnos, cada jogador escolhe uma pilha e coloca a ficha no tabuleiro (adjacente a alguma existente, respeitando o limite dinâmico de 6×6). Repete até as 36 fichas estarem no tabuleiro. |
 | **INTRIGUE** | Cada jogador recebe 3 ações. Uma ação = trocar duas fichas adjacentes + virar uma delas ao lado escuro. Fichas já no lado escuro são imunes. |
 | **CORONATION** | Pontuação calculada pelo objetivo da partida. Vencedor é coroado regente. Desempate: pontuação só de fichas claras → ordem de sucessão. |
-| **ASSASSINATION** | Votação secreta: eliminar o regente ou não. Se sobreviver, regente vence. Se eliminado, os que votaram contra o regente vencem. |
+| **ASSASSINATION** | Cada participante indica quem representa a Casa Regente ou aponta uma regência neutra. Um acerto derruba o regente em mesas com até três pessoas, dois nas demais. Se cair, vence quem acertou e soma mais pontos, com vitória compartilhada em empate. Se sobreviver, vence seu representante. Se for neutra e sobreviver, ninguém vence. |
 | **FINISHED** | Resultado final revelado a todos. |
 
 ### Regras de Pontuação por Objetivo
@@ -278,7 +285,7 @@ Sorteada ao início de cada partida, define a **ordem de desempate** na coroaç�
 | Sala vazia (todos desconectados) | 5 minutos |
 | Partida finalizada | 15 minutos |
 
-Reconectar antes do timer zerar cancela a limpeza automaticamente.
+Com outra pessoa presente, o jogador tem 45 segundos para retomar seu lugar. Depois, a vaga na sala de espera é liberada ou uma IA assume na partida em andamento até o retorno. A sala vazia em andamento volta a funcionar se alguém reconectar dentro de cinco minutos. Veja os [detalhes de reconexão](server/README.md).
 
 ---
 

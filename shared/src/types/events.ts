@@ -121,6 +121,7 @@ export interface ServerToClientEvents {
 export interface ClientToServerEvents {
   create_room: (payload: CreateRoomPayload) => void;
   join_room: (payload: JoinRoomPayload) => void;
+  leave_room: (payload: { roomId: string }) => void;
   start_game: (payload: StartGamePayload) => void;
   play_expansion: (payload: PlayExpansionPayload) => void;
   play_intrigue: (payload: PlayIntriguePayload) => void;

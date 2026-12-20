@@ -19,8 +19,13 @@ export function AssassinationView({ gameState }: { gameState: ClientGameState })
     p => !p.isEliminated && p.id !== gameState.myId
   );
 
+  const rulingHouse = gameState.coronationResult?.rulingHouse;
+  // An opponent who returns gets a new socket id. Ask for a fresh selection.
+  const targetAvailable = selectedTarget === 'neutral'
+    ? gameState.hasNeutralHouses
+    : targets.some(player => player.id === selectedTarget);
   const handleVote = () => {
-    if (!selectedTarget) return;
+    if (!socket.connected || !selectedTarget || !targetAvailable) return;
     socket.emit('vote_assassination', {
       roomId: gameState.roomId,
       targetPlayerId: selectedTarget,
@@ -31,6 +36,11 @@ export function AssassinationView({ gameState }: { gameState: ClientGameState })
     <div className="phase-panel assassination-panel">
       <h2 className="phase-title">Fase de Assassinato</h2>
 
+      {rulingHouse && (
+        <p className="phase-desc">
+          Casa regente <strong>{HOUSE_NAMES[rulingHouse]}</strong> · {gameState.players.length <= 3 ? '1 voto basta' : 'São necessários 2 votos'}
+        </p>
+      )}
       {hasVoted ? (
         <p className="voted-msg">Voto registrado. Aguardando outros jogadores...</p>
       ) : (
@@ -57,7 +67,7 @@ export function AssassinationView({ gameState }: { gameState: ClientGameState })
           </div>
           <button
             className="btn btn-primary"
-            disabled={!selectedTarget}
+            disabled={!targetAvailable}
             onClick={handleVote}
           >
             Confirmar Voto

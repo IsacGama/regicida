@@ -30,13 +30,19 @@ interface LobbyRoomProps {
 
 export function LobbyRoom({ gameState }: LobbyRoomProps) {
   const { roomId, players, isHost, selectedObjective } = gameState;
+  const hostId = players.find(p => p.isConnected && !p.isBot)?.id;
   const [copied, setCopied] = useState(false);
 
   const copyCode = () => {
+    // Clipboard access may be unavailable on plain HTTP LAN addresses.
+    if (!navigator.clipboard) {
+      window.prompt('Copie o código da sala', roomId);
+      return;
+    }
     navigator.clipboard.writeText(roomId).then(() => {
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
-    });
+    }).catch(() => window.prompt('Copie o código da sala', roomId));
   };
 
   const handleChangeObjective = (obj: Objective | 'random') => {
@@ -129,7 +135,7 @@ export function LobbyRoom({ gameState }: LobbyRoomProps) {
               <span className="lr-player-name">
                 {p.isBot ? '🤖 ' : ''}{p.displayName}
               </span>
-              {p.id === players[0]?.id && !p.isBot && <span className="lr-host-badge">anfitrião</span>}
+              {p.id === hostId && <span className="lr-host-badge">anfitrião</span>}
               {p.isBot && <span className="lr-bot-badge">bot</span>}
               {isHost && p.isBot && (
                 <button

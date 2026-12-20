@@ -2,7 +2,7 @@
  * AI strategy interface and factory.
  * Each personality implements this interface to decide actions in each phase.
  */
-import { IntrigueAction, HouseId, Objective, AIPersonality, AllyTile } from '@regicida/shared';
+import { IntrigueAction, HouseId, AIPersonality } from '@regicida/shared';
 import { ServerGameState } from '@regicida/shared';
 
 export interface ExpansionChoice {
@@ -19,9 +19,6 @@ export interface IAIStrategy {
 
   /** Choose a single intrigue action (called up to 3 times per turn). */
   chooseIntrigueAction(state: ServerGameState, myHouse: HouseId): IntrigueAction;
-
-  /** Choose who to vote for in the assassination phase. */
-  chooseAssassinationVote(state: ServerGameState, myPlayerId: string): string;
 }
 
 // Factory import — lazy to avoid circular deps

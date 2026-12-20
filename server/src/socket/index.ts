@@ -6,14 +6,13 @@ import {
   CreateRoomPayload,
   JoinRoomPayload,
   StartGamePayload,
-  PlayExpansionPayload,
-  PlayIntriguePayload,
-  VoteAssassinationPayload,
+  Player,
   AddBotPayload,
   RemoveBotPayload,
 } from '@regicida/shared';
 import { gameManager } from '../game/GameManager';
-import { emitAll, emitToPlayer } from './emitters';
+import { GameInstance } from '../game/GameInstance';
+import { emitAll, emitAction } from './emitters';
 import { checkAndPlayBotTurn } from '../ai/AIManager';
 
 type TypedSocket = Socket<ClientToServerEvents, ServerToClientEvents>;
@@ -29,7 +28,7 @@ function generateRoomId(): string {
   return id;
 }
 
-export function initSocketServer(httpServer: HttpServer): TypedServer {
+export function initSocketServer(httpServer: HttpServer, reconnectGraceMs = 45_000): TypedServer {
   const io: TypedServer = new Server(httpServer, {
     cors: { origin: '*', methods: ['GET', 'POST'] },
   });
@@ -41,20 +40,101 @@ export function initSocketServer(httpServer: HttpServer): TypedServer {
     voiceRooms.forEach((peers, roomId) => {
       if (peers.has(socketId)) {
         peers.delete(socketId);
+        if (!peers.size) voiceRooms.delete(roomId);
         io.to(roomId).emit('voice_peer_left', { peerId: socketId });
       }
     });
   }
 
+  // Lobby seats are reserved during a short outage. In a live match,
+  // preserve the seat and temporarily automate it until its owner returns.
+  const reservations = new WeakMap<Player, ReturnType<typeof setTimeout>>();
+  function updateSeats(game: GameInstance) {
+    if (gameManager.get(game.state.roomId) !== game || !game.connectedPlayerCount()) return;
+    const state = game.state;
+    if (state.phase !== 'FINISHED') {
+      for (const seat of [...state.players]) {
+        if (seat.isConnected || reservations.has(seat)) continue;
+        if (state.phase === 'LOBBY') {
+          state.players.splice(state.players.indexOf(seat), 1);
+        } else {
+          seat.isAutoPlaying = true;
+        }
+      }
+    }
+    emitAll(io, game);
+    checkAndPlayBotTurn(io, game);
+  }
+
   io.on('connection', (socket: TypedSocket) => {
-    console.log(`[socket] connected: ${socket.id}`);
+    let activeRoom: string | undefined;
+
+    function alreadySeated(): boolean {
+      if (!activeRoom) return false;
+      if (!gameManager.get(activeRoom)?.getPlayer(socket.id)?.isConnected) {
+        socket.leave(activeRoom);
+        activeRoom = undefined;
+        return false;
+      }
+      socket.emit('error', { code: 'ALREADY_SEATED', message: 'Saia da mesa atual antes de entrar em outra.' });
+      return true;
+    }
+
+    function enter(game: GameInstance) {
+      activeRoom = game.state.roomId;
+      socket.join(game.state.roomId);
+      if (game.state.phase === 'FINISHED') {
+        gameManager.scheduleFinishedCleanup(game.state.roomId);
+      } else {
+        gameManager.cancelCleanup(game.state.roomId);
+      }
+      updateSeats(game);
+    }
+
+    function leave(explicit: boolean) {
+      const room = activeRoom;
+      activeRoom = undefined;
+      voiceCleanup(socket.id);
+      if (!room) return;
+      if (explicit) socket.leave(room);
+      const game = gameManager.get(room);
+      if (!game) return;
+      const seat = game.getPlayer(socket.id);
+      const { roomId, phase } = game.state;
+      if (!seat) return;
+      game.disconnectPlayer(socket.id);
+      if (explicit) {
+        // This browser can now play a different game on the same socket.
+        seat.reconnectToken = '';
+      } else if (phase !== 'FINISHED') {
+        const timer = setTimeout(() => {
+          reservations.delete(seat);
+          if (!seat.isConnected) updateSeats(game);
+        }, reconnectGraceMs);
+        reservations.set(seat, timer.unref());
+      }
+      if (game.connectedPlayerCount() === 0) {
+        if (explicit && game.state.players.every(p => !p.reconnectToken)) {
+          gameManager.delete(roomId);
+        } else {
+          gameManager.scheduleCleanup(roomId);
+        }
+      } else {
+        updateSeats(game);
+      }
+    }
 
     // ── Create Room ──────────────────────────────────────────────────────────
     socket.on('create_room', (payload: CreateRoomPayload) => {
       try {
-        const { displayName, roomName, isPublic, password, reconnectToken } = payload;
+        if (alreadySeated()) return;
+        const { displayName, roomName, isPublic, password } = payload;
         const roomId = payload.roomId?.trim().toUpperCase() || generateRoomId();
 
+        if (!/^[A-Z0-9]{1,8}$/.test(roomId)) {
+          socket.emit('error', { code: 'BAD_ROOM_ID', message: 'Use até oito letras ou números no código da sala.' });
+          return;
+        }
         if (gameManager.get(roomId)) {
           socket.emit('error', { code: 'ROOM_EXISTS', message: `Código "${roomId}" já está em uso` });
           return;
@@ -72,13 +152,17 @@ export function initSocketServer(httpServer: HttpServer): TypedServer {
           return;
         }
 
+        // A completed game's code can be reused. Evict any still-open
+        // transports from the old Socket.IO room before that happens.
+        game.onClose = () => {
+          io.in(roomId).socketsLeave(roomId);
+          voiceRooms.delete(roomId);
+        };
         const player = game.addPlayer(socket.id, displayName?.trim() || 'Player');
-        socket.join(roomId);
         console.log(`[socket] ${player.displayName} created room ${roomId} (public=${isPublic})`);
 
         socket.emit('room_created', { roomId });
-        emitToPlayer(io, game, socket.id);
-        emitAll(io, game);
+        enter(game);
       } catch (e) {
         console.error('[create_room]', e);
         socket.emit('error', { code: 'INTERNAL', message: 'Erro interno do servidor' });
@@ -88,6 +172,7 @@ export function initSocketServer(httpServer: HttpServer): TypedServer {
     // ── Join Room ────────────────────────────────────────────────────────────
     socket.on('join_room', (payload: JoinRoomPayload) => {
       try {
+        if (alreadySeated()) return;
         const { roomId, displayName, password, reconnectToken } = payload;
 
         const game = gameManager.get(roomId);
@@ -96,17 +181,26 @@ export function initSocketServer(httpServer: HttpServer): TypedServer {
           return;
         }
 
-        // Reconnection attempt — bypass password check
+        // A resume request must not silently create a second seat.
         if (reconnectToken) {
-          const existing = game.reconnectPlayer(socket.id, reconnectToken);
-          if (existing) {
-            gameManager.cancelCleanup(roomId); // player is back — cancel empty-room timer
-            socket.join(roomId);
-            console.log(`[socket] reconnected: ${existing.displayName} in ${roomId}`);
-            emitToPlayer(io, game, socket.id);
-            emitAll(io, game);
+          const oldId = game.state.players.find(p => !p.isBot && p.reconnectToken === reconnectToken)?.id;
+          const seat = game.reconnectPlayer(socket.id, reconnectToken);
+          if (!seat) {
+            socket.emit('error', { code: 'RECONNECT_FAILED', message: 'A reserva deste lugar expirou.' });
             return;
           }
+          if (oldId && oldId !== socket.id) {
+            const oldSocket = io.sockets.sockets.get(oldId);
+            if (oldSocket?.rooms.has(roomId)) {
+              oldSocket.leave(roomId);
+              voiceCleanup(oldId);
+              oldSocket.emit('error', { code: 'RECONNECT_FAILED', message: 'Lugar retomado em outra janela.' });
+            }
+          }
+          clearTimeout(reservations.get(seat));
+          reservations.delete(seat);
+          enter(game);
+          return;
         }
 
         // Password validation
@@ -127,16 +221,13 @@ export function initSocketServer(httpServer: HttpServer): TypedServer {
         }
 
         const player = game.addPlayer(socket.id, displayName?.trim() || 'Player');
-        socket.join(roomId);
-        gameManager.cancelCleanup(roomId); // room is no longer empty
         console.log(`[socket] ${player.displayName} joined ${roomId}`);
 
-        emitToPlayer(io, game, socket.id);
+        enter(game);
         socket.to(roomId).emit('phase_change', {
           phase: game.state.phase,
           message: `${player.displayName} entrou na sala`,
         });
-        emitAll(io, game);
       } catch (e) {
         console.error('[join_room]', e);
         socket.emit('error', { code: 'INTERNAL', message: 'Erro interno do servidor' });
@@ -157,6 +248,10 @@ export function initSocketServer(httpServer: HttpServer): TypedServer {
           return;
         }
 
+        if (game.hostId !== socket.id) {
+          socket.emit('error', { code: 'NOT_HOST', message: 'Apenas o anfitrião pode iniciar a partida.' });
+          return;
+        }
         const err = game.startGame();
         if (err) {
           socket.emit('error', { code: 'START_FAILED', message: err });
@@ -176,131 +271,33 @@ export function initSocketServer(httpServer: HttpServer): TypedServer {
       }
     });
 
-    // ── Play Expansion ───────────────────────────────────────────────────────
-    socket.on('play_expansion', (payload: PlayExpansionPayload) => {
+    function play(roomId: string, code: string, apply: (game: GameInstance) => string | null) {
+      const game = gameManager.get(roomId);
+      if (!game || activeRoom !== roomId || !game.getPlayer(socket.id)?.isConnected) {
+        socket.emit('error', { code: 'NO_ROOM', message: 'Sala não encontrada.' });
+        return;
+      }
+      const before = game.state.phase;
       try {
-        console.log(`[play_expansion] socket=${socket.id} room=${payload.roomId} pile=${payload.pileIndex} pos=${payload.boardRow},${payload.boardCol}`);
-        const game = gameManager.get(payload.roomId);
-        if (!game) {
-          console.warn(`[play_expansion] room not found: ${payload.roomId}`);
-          socket.emit('error', { code: 'NO_ROOM', message: `Sala não encontrada: ${payload.roomId}` });
+        const message = apply(game);
+        if (message) {
+          socket.emit('error', { code, message });
           return;
         }
-
-        console.log(`[play_expansion] currentTurn=${game.state.currentTurnPlayerId} phase=${game.state.phase}`);
-        const phaseBefore = game.state.phase;
-        const err = game.playExpansion(socket.id, payload);
-        if (err) {
-          console.warn(`[play_expansion] rejected: ${err}`);
-          socket.emit('error', { code: 'EXPANSION_FAILED', message: err });
-          return;
-        }
-
-        io.to(payload.roomId).emit('move_applied', {
-          playerId: socket.id,
-          actionType: 'expansion',
-        });
-
-        if (game.state.phase !== phaseBefore) {
-          io.to(payload.roomId).emit('phase_change', {
-            phase: game.state.phase,
-            message: 'Fase de Intriga!',
-          });
-        }
-
-        emitAll(io, game);
-        // Check if a bot should play next
+        emitAction(io, game, socket.id, before);
         checkAndPlayBotTurn(io, game);
-      } catch (e) {
-        console.error('[play_expansion]', e);
-        socket.emit('error', { code: 'INTERNAL', message: 'Erro interno do servidor' });
+      } catch (error) {
+        console.error('[play]', error);
+        socket.emit('error', { code: 'INTERNAL', message: 'Erro interno do servidor.' });
       }
-    });
+    }
 
-    // ── Play Intrigue ────────────────────────────────────────────────────────
-    socket.on('play_intrigue', (payload: PlayIntriguePayload) => {
-      try {
-        const game = gameManager.get(payload.roomId);
-        if (!game) return;
-
-        const phaseBefore = game.state.phase;
-        const err = game.playIntrigue(socket.id, payload.action);
-        if (err) {
-          socket.emit('error', { code: 'INTRIGUE_FAILED', message: err });
-          return;
-        }
-
-        io.to(payload.roomId).emit('move_applied', {
-          playerId: socket.id,
-          actionType: 'intrigue',
-        });
-
-        if (game.state.phase !== phaseBefore) {
-          const msg =
-            game.state.phase === 'CORONATION'
-              ? 'Fase de Coroação!'
-              : game.state.phase === 'ASSASSINATION'
-              ? 'Fase de Assassinato! Vote com sabedoria.'
-              : `Fase: ${game.state.phase}`;
-          io.to(payload.roomId).emit('phase_change', { phase: game.state.phase, message: msg });
-        }
-
-        emitAll(io, game);
-
-        if (game.state.phase === 'FINISHED') {
-          const result = game.state.assassinationResult!;
-          const winners = game.state.players.filter(p => result.winnerIds.includes(p.id));
-          io.to(payload.roomId).emit('game_finished', {
-            winnerIds: result.winnerIds,
-            winnerNames: winners.map(w => w.displayName),
-            regentSurvived: result.regentSurvived,
-            finalState: {} as any,
-          });
-          gameManager.scheduleFinishedCleanup(payload.roomId);
-        } else {
-          // Check if a bot should play next
-          checkAndPlayBotTurn(io, game);
-        }
-      } catch (e) {
-        console.error('[play_intrigue]', e);
-        socket.emit('error', { code: 'INTERNAL', message: 'Erro interno do servidor' });
-      }
-    });
-
-    // ── Vote Assassination ───────────────────────────────────────────────────
-    socket.on('vote_assassination', (payload: VoteAssassinationPayload) => {
-      try {
-        const game = gameManager.get(payload.roomId);
-        if (!game) return;
-
-        const err = game.voteAssassination(socket.id, payload);
-        if (err) {
-          socket.emit('error', { code: 'VOTE_FAILED', message: err });
-          return;
-        }
-
-        emitAll(io, game);
-
-        if (game.state.phase === 'FINISHED') {
-          const result = game.state.assassinationResult!;
-          const winners = game.state.players.filter(p => result.winnerIds.includes(p.id));
-          io.to(payload.roomId).emit('assassination_result', result);
-          io.to(payload.roomId).emit('game_finished', {
-            winnerIds: result.winnerIds,
-            winnerNames: winners.map(w => w.displayName),
-            regentSurvived: result.regentSurvived,
-            finalState: {} as any,
-          });
-          gameManager.scheduleFinishedCleanup(payload.roomId);
-        } else {
-          // Trigger any remaining bot votes
-          checkAndPlayBotTurn(io, game);
-        }
-      } catch (e) {
-        console.error('[vote_assassination]', e);
-        socket.emit('error', { code: 'INTERNAL', message: 'Erro interno do servidor' });
-      }
-    });
+    socket.on('play_expansion', payload =>
+      play(payload?.roomId, 'EXPANSION_FAILED', game => game.playExpansion(socket.id, payload)));
+    socket.on('play_intrigue', payload =>
+      play(payload?.roomId, 'INTRIGUE_FAILED', game => game.playIntrigue(socket.id, payload.action)));
+    socket.on('vote_assassination', payload =>
+      play(payload?.roomId, 'VOTE_FAILED', game => game.voteAssassination(socket.id, payload)));
 
     // ── Chat ─────────────────────────────────────────────────────────────────
     socket.on('send_chat', (payload) => {
@@ -310,7 +307,7 @@ export function initSocketServer(httpServer: HttpServer): TypedServer {
         if (!game) return;
 
         const player = game.getPlayer(socket.id);
-        if (!player) return;
+        if (!player?.isConnected) return;
 
         // Server only relays — never reads plaintext
         io.to(roomId).emit('chat_message', {
@@ -326,7 +323,9 @@ export function initSocketServer(httpServer: HttpServer): TypedServer {
     });
 
     // ── Change Objective (host only, LOBBY phase) ────────────────────────────
-    socket.on('change_objective', ({ roomId, objective }) => {
+    socket.on('change_objective', payload => {
+      if (!payload) return;
+      const { roomId, objective } = payload;
       const game = gameManager.get(roomId);
       if (!game) return;
       const err = game.changeObjective(socket.id, objective);
@@ -346,7 +345,7 @@ export function initSocketServer(httpServer: HttpServer): TypedServer {
           return;
         }
         // Only host can add bots
-        if (game.state.players[0]?.id !== socket.id) {
+        if (game.hostId !== socket.id) {
           socket.emit('error', { code: 'NOT_HOST', message: 'Apenas o anfitrião pode adicionar bots' });
           return;
         }
@@ -371,7 +370,7 @@ export function initSocketServer(httpServer: HttpServer): TypedServer {
           socket.emit('error', { code: 'NO_ROOM', message: 'Sala não encontrada' });
           return;
         }
-        if (game.state.players[0]?.id !== socket.id) {
+        if (game.hostId !== socket.id) {
           socket.emit('error', { code: 'NOT_HOST', message: 'Apenas o anfitrião pode remover bots' });
           return;
         }
@@ -389,9 +388,11 @@ export function initSocketServer(httpServer: HttpServer): TypedServer {
     });
 
     // ── Voice ────────────────────────────────────────────────────────────────
-    socket.on('voice_join', ({ roomId }) => {
+    socket.on('voice_join', payload => {
+      if (!payload) return;
+      const { roomId } = payload;
       const game = gameManager.get(roomId);
-      if (!game || !game.getPlayer(socket.id)) return;
+      if (!game || !game.getPlayer(socket.id)?.isConnected) return;
 
       if (!voiceRooms.has(roomId)) voiceRooms.set(roomId, new Set());
       const peers = voiceRooms.get(roomId)!;
@@ -403,30 +404,24 @@ export function initSocketServer(httpServer: HttpServer): TypedServer {
       console.log(`[voice] ${socket.id} joined voice in ${roomId} (${peers.size} total)`);
     });
 
-    socket.on('voice_signal', ({ roomId, targetId, signal }) => {
+    socket.on('voice_signal', payload => {
+      if (!payload) return;
+      const { roomId, targetId, signal } = payload;
+      const peers = voiceRooms.get(roomId);
+      if (!peers?.has(socket.id) || !peers.has(targetId)) return;
       io.to(targetId).emit('voice_signal', { fromId: socket.id, signal });
     });
 
-    socket.on('voice_leave', ({ roomId }) => {
-      voiceRooms.get(roomId)?.delete(socket.id);
-      socket.to(roomId).emit('voice_peer_left', { peerId: socket.id });
+    socket.on('voice_leave', payload => {
+      if (!payload) return;
+      const { roomId } = payload;
+      if (voiceRooms.get(roomId)?.has(socket.id)) voiceCleanup(socket.id);
     });
 
-    // ── Disconnect ───────────────────────────────────────────────────────────
-    socket.on('disconnect', () => {
-      voiceCleanup(socket.id);
-      gameManager.forEachRoom((game, roomId) => {
-        game.disconnectPlayer(socket.id);
-        emitAll(io, game);
-
-        // Schedule cleanup if the room is now completely empty
-        if (game.connectedPlayerCount() === 0) {
-          gameManager.scheduleCleanup(roomId);
-          console.log(`[rooms] all players gone from ${roomId}, scheduled cleanup`);
-        }
-      });
-      console.log(`[socket] disconnected: ${socket.id}`);
+    socket.on('leave_room', payload => {
+      if (activeRoom === payload?.roomId) leave(true);
     });
+    socket.on('disconnect', () => leave(false));
   });
 
   return io;

@@ -27,7 +27,7 @@ export function validateExpansion(
   if (state.currentTurnPlayerId !== playerId) return 'NOT_YOUR_TURN';
 
   const pile = state.piles[payload.pileIndex];
-  if (!pile) return 'INVALID_PILE';
+  if (!Number.isInteger(payload.pileIndex) || !pile) return 'INVALID_PILE';
   if (!pile.visibleTile) return 'PILE_EMPTY';
 
   // The first tile has no absolute position — it becomes the board's origin
@@ -69,18 +69,12 @@ export function applyExpansion(
 }
 
 function advanceTurn(state: ServerGameState): void {
-  state.turnIndex++;
-  if (state.turnIndex >= state.turnOrder.length) {
-    // Check if there are still tiles to place
-    const tilesLeft = state.piles.some(p => p.visibleTile !== null);
-    if (!tilesLeft) {
-      // All tiles placed — move to INTRIGUE
-      startIntriguePhase(state);
-      return;
-    }
-    // Another round of expansion
-    state.turnIndex = 0;
+  // Five players exhaust the piles partway through a round.
+  if (!state.piles.some(p => p.visibleTile)) {
+    startIntriguePhase(state);
+    return;
   }
+  state.turnIndex = (state.turnIndex + 1) % state.turnOrder.length;
   state.currentTurnPlayerId = state.turnOrder[state.turnIndex];
 }
 

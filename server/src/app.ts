@@ -10,7 +10,7 @@ export function createApp() {
   app.use(express.json());
 
   app.get('/health', (_req, res) => {
-    res.json({ status: 'ok', timestamp: new Date().toISOString() });
+    res.json({ game: 'regicida', status: 'ok', timestamp: new Date().toISOString() });
   });
 
   // Ephemeral TURN credentials (coturn REST API auth: username = expiry

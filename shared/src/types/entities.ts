@@ -28,7 +28,7 @@ export type Objective =
 
 export interface Player {
   id: string; // socket.id
-  reconnectToken: string; // UUID, sent privately; stored in client localStorage
+  reconnectToken: string; // UUID, sent privately to the owning seat
   displayName: string;
   house: HouseId;
   isNeutral: boolean; // true if this house has no human player
@@ -36,6 +36,7 @@ export interface Player {
   isConnected: boolean;
   actionsRemaining: number; // intrigue actions remaining this phase
   isBot: boolean;
+  isAutoPlaying?: boolean;
   botPersonality?: AIPersonality;
 }
 

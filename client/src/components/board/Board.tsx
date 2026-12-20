@@ -204,12 +204,10 @@ export function GameBoard({ gameState, selectedPile, onPileUsed }: BoardProps) {
   }, []);
 
   const handleCellClick = (row: number, col: number) => {
-    console.log(`[cell click] row=${row} col=${col} isMyTurn=${isMyTurn} phase=${gameState.phase} selectedPile=${selectedPile}`);
-    if (!isMyTurn) return;
+    if (!isMyTurn || !socket.connected || socket.id !== gameState.myId) return;
 
     if (gameState.phase === 'EXPANSION') {
       if (selectedPile === null) return;
-      console.log(`[emit play_expansion] pile=${selectedPile} pos=${row},${col}`);
       socket.emit('play_expansion', {
         roomId: gameState.roomId,
         pileIndex: selectedPile,

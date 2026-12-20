@@ -54,6 +54,7 @@ export function useVoiceChat(roomId: string | null): VoiceChatState {
   const peersRef        = useRef<Map<string, PeerEntry>>(new Map());
   const selfTimerRef    = useRef<ReturnType<typeof setInterval> | null>(null);
   const joinedRef       = useRef(false);
+  const joinRequest     = useRef(0);
   const iceServersRef   = useRef<RTCIceServer[]>(STUN_SERVERS);
 
   // ── Speaking detection ──────────────────────────────────────────────────
@@ -193,7 +194,9 @@ export function useVoiceChat(roomId: string | null): VoiceChatState {
   // ── Public API ───────────────────────────────────────────────────────────
 
   const join = useCallback(async () => {
-    if (!roomId || joinedRef.current) return;
+    if (!roomId || !socket.connected || joinedRef.current) return;
+    const request = ++joinRequest.current;
+    const socketId = socket.id;
     setError(null);
 
     try {
@@ -201,6 +204,11 @@ export function useVoiceChat(roomId: string | null): VoiceChatState {
         navigator.mediaDevices.getUserMedia({ audio: true, video: false }),
         fetchIceServers(),
       ]);
+      // Permission can resolve after leaving the table or losing the connection.
+      if (request !== joinRequest.current || !socket.connected || socket.id !== socketId) {
+        stream.getTracks().forEach(track => track.stop());
+        return;
+      }
       iceServersRef.current = iceServers;
       localStreamRef.current = stream;
       joinedRef.current = true;
@@ -219,8 +227,9 @@ export function useVoiceChat(roomId: string | null): VoiceChatState {
   }, [roomId]);
 
   const leave = useCallback(() => {
+    ++joinRequest.current;
     if (!roomId || !joinedRef.current) return;
-    socket.emit('voice_leave', { roomId });
+    if (socket.connected) socket.emit('voice_leave', { roomId });
 
     peersRef.current.forEach((_, id) => destroyPeer(id));
     peersRef.current.clear();
@@ -245,7 +254,7 @@ export function useVoiceChat(roomId: string | null): VoiceChatState {
   }, [muted]);
 
   // Cleanup on unmount
-  useEffect(() => () => { if (joinedRef.current) leave(); }, []);
+  useEffect(() => leave, [leave]);
 
   return { joined, muted, voicePeers, speaking, join, leave, toggleMute, error };
 }
