@@ -52,16 +52,19 @@ check_server() {
     curl --noproxy '*' -fsS --max-time 5 "$EXPECTED_URL/health" | grep -q '"game":"regicida"'
 }
 wait_for_shutdown() {
+    # A socket accepted just before SIGTERM can close before the HTTP reply.
+    # Only connection refusal confirms that the listener has actually gone.
+    local code
     for _ in {1..100}; do
-        if curl --noproxy '*' -s --max-time 2 "$EXPECTED_URL/health" >/dev/null; then
-            sleep .1
-        elif [[ $? == 7 ]]; then
-            return 0  # curl could no longer connect to the local port
-        else
-            break
-        fi
+        code=0
+        curl --noproxy '*' -s --max-time 1 "$EXPECTED_URL/health" >/dev/null || code=$?
+        case $code in
+            7) return 0 ;;
+            0|52|55|56) sleep .1 ;;
+            *) break ;;
+        esac
     done
-    echo "Server did not shut down cleanly." >&2
+    echo "Local port still reachable or unexpected response (curl $code)." >&2
     return 1
 }
 
