@@ -48,6 +48,39 @@ void ACourtHUD::CheckRun()
     }
     if(Step==2 && Game.Expand()){Capture(TEXT("inicio"));Step++;LastAction=Elapsed;return;}
     if(Step==3 && Game.Count>=21){Capture(TEXT("expansao"));Step++;LastAction=Elapsed;return;}
+    // Optional close-ups use the actual board and the normal game camera.
+    // Wait for our turn so the state is stable, then restore the view before
+    // projecting the next test click. No camera changes in interactive play.
+    if(!PeerTest && FParse::Param(FCommandLine::Get(),TEXT("CourtDetails")))
+    {
+        static bool FrontDone=false,ReverseDone=false,Shot=false;
+        const bool Front=Game.Expand() && Game.Count>=32 && !FrontDone;
+        const bool Reverse=Game.Intrigue() && Int(Game.Data,TEXT("intrigueRound"))==3 && !ReverseDone;
+        if(DetailView)
+        {
+            if(!Shot)
+            {
+                Capture(Game.Expand()?TEXT("expansao-detalhe"):TEXT("intriga-detalhe"));
+                Shot=true;
+            }
+            else
+            {
+                if(Game.Expand())FrontDone=true;
+                else ReverseDone=true;
+                DetailView=Shot=false;
+                Zoom=1;
+            }
+            LastAction=Elapsed;
+            return;
+        }
+        if((Front || Reverse) && Game.MyTurn() && Selection<0)
+        {
+            DetailView=true;
+            Zoom=Front?.255f:.41f;
+            LastAction=Elapsed;
+            return;
+        }
+    }
     if(Step==4 && Game.Intrigue()){Capture(TEXT("intriga"));Step++;LastAction=Elapsed;return;}
     if(Step==5 && Game.Intrigue() && Int(Game.Data,TEXT("intrigueRound"))==2 && !Night)
     {

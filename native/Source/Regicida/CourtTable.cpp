@@ -86,12 +86,27 @@ void ACourtTable::Build(APlayerController* PC)
         if(!M) {UE_LOG(LogTemp,Fatal,TEXT("Falta o material %s. Execute native/Tools/prepare.sh"), *Name);}
         Materials.Add(M);
     }
+    auto* FrontMap=Art(TEXT("front_tile"));
+    auto* BackMap=Art(TEXT("back_tile"));
+    if(!FrontMap || !BackMap)
+    {
+        UE_LOG(LogTemp,Fatal,TEXT("Falta a arte das fichas. Execute native/Tools/prepare.sh --materials"));
+    }
+    AnonymousBack=UMaterialInstanceDynamic::Create(Materials[3],this);
+    AnonymousBack->SetTextureParameterValue(TEXT("Artwork"),BackMap);
     for(int I=0;I<6;++I)
     {
         Crests.Add(Art(Court::Family(I).ToLower()));
-        auto* Face=UMaterialInstanceDynamic::Create(Materials[5],this);
-        Face->SetTextureParameterValue(TEXT("Artwork"),Crests.Last());
-        Faces.Add(Face);
+        auto MakeFace=[&](UTexture2D* Map,float Contrast)
+        {
+            auto* Face=UMaterialInstanceDynamic::Create(Materials[5],this);
+            Face->SetTextureParameterValue(TEXT("Artwork"),Crests.Last());
+            Face->SetTextureParameterValue(TEXT("Parchment"),Map);
+            Face->SetScalarParameterValue(TEXT("InkContrast"),Contrast);
+            return Face;
+        };
+        Faces.Add(MakeFace(FrontMap,1.55f));
+        DarkFaces.Add(MakeFace(BackMap,.94f));
     }
     DayMap=Art(TEXT("atlas"));NightMap=Art(TEXT("night"));
     Paper=UMaterialInstanceDynamic::Create(Materials[3],this);
@@ -178,7 +193,7 @@ void ACourtTable::CreateFurniture()
 void ACourtTable::CreateTile(FTile& T)
 {
     T.Mesh=Part(this);
-    FShape Body,Frame,Blank;
+    FShape Body,Frame,Front,Back;
     Body.Band(33,-5,36,-2,Color(0x603521));
     Body.Band(36,-2,36,3,Color(0x462417));
     Body.Band(36,3,34,4.7f,Color(0x8c4925));
@@ -188,35 +203,38 @@ void ACourtTable::CreateTile(FTile& T)
     Frame.Band(35,4,33,5.3f,Color(0xf3c978));
     Frame.Band(33,5.3f,31.5f,4.8f,Color(0xab6322));
     Frame.Band(31.6f,-5.25f,33,-5,Color(0xe0a951));
-    Body.Face(0,0,-4.82f,28,Color(0x143834),1,true);
+    // Both physical faces exist throughout a flip. Roll reverses Y on the
+    // underside, so invert the U axis there once to keep the map upright.
+    Front.Face(0,0,5.02f,29.5f,C::White);
+    Back.Face(0,0,-5.02f,29.5f,C::White,1,true);
     for(int I:{-1,1})for(int J:{-1,1})
     {
-        Frame.Diamond(I*29,J*29,5.18f,2.5f,2.5f,Color(0xffdf83));
-        Frame.Diamond(I*28,J*28,-5.11f,2,2,Color(0xdcb05e));
+        Frame.Diamond(I*29,J*29,5.18f,2,2,Color(0xffdf83));
+        Frame.Diamond(I*29,J*29,-5.18f,2,2,Color(0xdcb05e));
     }
-    Frame.Diamond(0,0,-5.1f,20,20,Color(0xf2b75c));
-    Body.Diamond(0,0,-5.16f,16,16,Color(0x153131));
-    Frame.Diamond(0,0,-5.21f,4,15,Color(0xffda84));
-    Frame.Diamond(0,0,-5.24f,13,3,Color(0xffda84));
     Body.Publish(T.Mesh,0,Materials[0]);Frame.Publish(T.Mesh,1,Materials[1]);
+    Front.Publish(T.Mesh,2,AnonymousBack);
+    Back.Publish(T.Mesh,3,AnonymousBack);
 }
 
 void ACourtTable::Paint(FTile& T,int32 Id,bool Dark)
 {
-    T.House=Id;
-    FShape S,Trim;
-    C Accent=Court::Ink(Id);
-    C Base=Dark ? Color(0x13151b) : (Color(0xf4dcac)*.74f + Accent*.26f);
-    Base.A=1;
-    S.Face(0,0,Dark?-5.32f:5.02f,28,Base,1,Dark);
-    S.Publish(T.Mesh,2,Faces[Id]);
-    if(Dark) Trim.Band(28,-5.4f,31.8f,-5.36f,Accent,.058f);
-    else Trim.Band(31.8f,4.94f,28,5.1f,Accent,.058f);
-    if(Dark)
+    // A face-down pile slot is anonymous on both sides, including its rim.
+    // Only a public tile turned dark during Intrigue has a crest on the back.
+    const bool Known=Faces.IsValidIndex(Id);
+    const bool MarkBack=Known && Dark;
+    T.Mesh->SetMaterial(2,Known ? Faces[Id].Get() : AnonymousBack.Get());
+    T.Mesh->SetMaterial(3,MarkBack ? DarkFaces[Id].Get() : AnonymousBack.Get());
+    const C Neutral=Color(0x163532);
+    const C Accent=Known ? Court::Ink(Id) : Neutral;
+    FShape Trim;
+    Trim.Band(31.8f,4.94f,29.5f,5.1f,Accent,.058f);
+    Trim.Band(29.5f,-5.1f,31.8f,-5.15f,MarkBack ? Accent : Neutral,.058f);
+    if(MarkBack)
     {
-        for(float D:{-4.f,4.f}) Trim.Diamond(-29,D,-5.53f,3.8f,2.1f,Color(0xf5a136));
+        for(float D:{-4.f,4.f}) Trim.Diamond(-30,D,-5.25f,3.8f,2.1f,Color(0xf5a136));
     }
-    Trim.Publish(T.Mesh,3,Materials[0]);
+    Trim.Publish(T.Mesh,4,Materials[0]);
 }
 UTexture2D* ACourtTable::Shield(int Id) const {return Crests.IsValidIndex(Id)?Crests[Id].Get():nullptr;}
 FVector ACourtTable::Position(int32 K) const {return K>=0 && K<124 ? Targets[K] : V::ZeroVector;}
@@ -229,7 +247,7 @@ void ACourtTable::ShowMenu()
     for(int I=0;I<36;I++)
     {
         auto& T=Pieces[I]; T.Id.Reset(); T.Key=-1;
-        Paint(T,I%6,false);
+        Paint(T,I<6 ? I : INDEX_NONE,false);
         V P; float Angle;
         if(I<6)
         {
@@ -296,8 +314,8 @@ void ACourtTable::Arrange(const Court::FState& State,bool Intro,bool Instant)
             while(P<3 && N[P]>=State.Hidden[P])P++;
             if(P>=3){T.Mesh->SetVisibility(false);continue;}
             T.End=Stack(P,N[P]++);T.Roll=180;T.Key=Pile+P;
+            if(Fresh || !T.Id.IsEmpty())Paint(T,INDEX_NONE,false);
             T.Id.Reset();
-            if(Fresh)Paint(T,0,false);
         }
         else
         {

@@ -7,7 +7,7 @@ root="$PWD"
 out=$(realpath -m "${1:-$root/native/Saved/Package}")
 ue=${UE_ROOT:-"$HOME/JellyGoNova/UE_5.7"}
 export DOTNET_CLI_TELEMETRY_OPTOUT=1
-if [[ ! -f native/Content/Court/M_Enamel.uasset ]]; then native/Tools/prepare.sh; fi
+native/Tools/prepare.sh
 mkdir -p "$out"
 bash "$ue/Engine/Build/BatchFiles/RunUAT.sh" BuildCookRun \
     "-project=$root/native/Regicida.uproject" -noP4 -platform=Linux -clientconfig=Shipping \

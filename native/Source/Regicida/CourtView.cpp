@@ -344,6 +344,7 @@ void ACourtHUD::StatusBar()
 void ACourtHUD::PlayView()
 {
     StatusBar();
+    if(DetailView)return;
     DrawBoard();
     if(Game.Finished() && !Peek){EndView();return;}
     Panel(1230,108,341,684);

@@ -42,7 +42,7 @@ private:
     int32 Selection=-1, Other=-1, Hover=-1, Bots=2, Objective=0, RoomStart=0;
     bool Quick=false, Public=false, Music=true, Effects=true, Top=false, Night=false;
     bool Click=false, Consume=false, MutedMotion=false, Hidden=false, Admitting=false;
-    bool Online=false, Waiting=false, AutoTest=false, Peek=false;
+    bool Online=false, Waiting=false, AutoTest=false, Peek=false, DetailView=false;
     float S=1,X0=0,Y0=0,W=1600,H=900,MX=0,MY=0,Zoom=1,Elapsed=0,ErrorUntil=0,LastAction=0;
     TMap<FString, FSlateFontInfo> Fonts;
 

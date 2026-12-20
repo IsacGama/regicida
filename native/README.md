@@ -8,7 +8,7 @@ Para um pacote já compilado, leia o [guia de jogo](Guia.md). O pacote funciona 
 
 Use a instalação compartilhada da Unreal. Por padrão os scripts procuram `$HOME/JellyGoNova/UE_5.7`. Para usar outra instalação, exporte `UE_ROOT` com a pasta que contém `Engine`. O projeto não contém uma cópia da engine.
 
-Na raiz do repositório, com Node.js e npm disponíveis, execute
+Na raiz do repositório, com Node.js, npm e ImageMagick 7 (`magick`) disponíveis, execute
 
 ```bash
 npm ci
@@ -17,6 +17,8 @@ native/Tools/prepare.sh
 ```
 
 O primeiro comando instala as dependências dos três workspaces. O segundo compila o módulo do cliente e cria os materiais locais em `Content/Court`. Depois dessa preparação, basta rodar `./jogar.sh`. Passe `--materials` à preparação para reimportar as texturas após mudanças na arte. O script limita a compilação a duas ações simultâneas. Ajuste `UE_JOBS` se necessário.
+
+As faces vêm de `client/public/assets/tiles`. A preparação lê a frente (JPEG com extensão .png) e o verso (PNG) e produz duas texturas PNG quadradas de 1024 pixels em `Intermediate/CourtArt`, preservando os originais. O material sobrepõe o brasão centralizado ao mapa claro. O mapa escuro recebe o brasão apenas quando uma ficha pública vira durante a Intriga. As duas faces das fichas ocultas ficam sem brasão, com aro neutro.
 
 ## Mesa
 
@@ -52,6 +54,8 @@ node --test server/test/*.test.cjs
 ```
 
 O teste nativo de desenvolvimento inicia uma partida com duas IAs pelo servidor normal. Usa as mesmas ações de seleção, troca e voto do jogador e grava imagens em `Saved/Screenshots`. Encerra ao chegar ao resultado. Os testes de servidor cobrem os quatro objetivos, dois a seis jogadores, reconexão e desempates.
+
+Para inspecionar o material no executável distribuído, rode `./Jogar.sh -CourtTest -CourtDetails -RenderOffscreen -ForceRes -Unattended` na pasta do pacote. O teste aproxima a câmera durante a Expansão e a Intriga e salva `expansao-detalhe.png` e `intriga-detalhe.png` em `~/.config/Epic/Regicida/Saved/Screenshots`. A partida continua automaticamente após cada captura.
 
 ## Empacotamento Linux
 

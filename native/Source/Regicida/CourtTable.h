@@ -32,6 +32,8 @@ private:
     UPROPERTY() TObjectPtr<ACameraActor> Eye;
     UPROPERTY() TArray<TObjectPtr<UTexture2D>> Crests;
     UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> Faces;
+    UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> DarkFaces;
+    UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> AnonymousBack;
     UPROPERTY() TArray<TObjectPtr<UMaterialInterface>> Materials;
     UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> Paper;
     UPROPERTY() TObjectPtr<UTexture2D> DayMap;
@@ -40,7 +42,7 @@ private:
     {
         UProceduralMeshComponent* Mesh = nullptr;
         FString Id;
-        int32 Key=-1,House=-1;
+        int32 Key=-1;
         FVector Start=FVector::ZeroVector, End=FVector::ZeroVector;
         float PrevRoll=0, Roll=0, Offset=0, Height=0, Raised=0;
         bool Jump=false, Flip=false;
