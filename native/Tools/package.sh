@@ -9,12 +9,12 @@ ue=${UE_ROOT:-"$HOME/JellyGoNova/UE_5.7"}
 export DOTNET_CLI_TELEMETRY_OPTOUT=1
 native/Tools/prepare.sh
 mkdir -p "$out"
-bash "$ue/Engine/Build/BatchFiles/RunUAT.sh" BuildCookRun \
+bash "$ue/Engine/Build/BatchFiles/RunUAT.sh" -WaitForUATMutex BuildCookRun \
     "-project=$root/native/Regicida.uproject" -noP4 -platform=Linux -clientconfig=Shipping \
     -build -cook -map=/Engine/Maps/Entry -stage -pak "-stagingdirectory=$out" \
     -unattended -nocompileeditor -nodebuginfo -utf8output \
     "-ubtargs=-MaxParallelActions=${UE_JOBS:-2} -NoUBA" \
-    "-AdditionalCookerOptions=-corelimit=5 -ini:Engine:[DevOptions.Shaders]:PercentageUnusedShaderCompilingThreads=80"
+    "-AdditionalCookerOptions=-corelimit=${UE_COOK_CORES:-8} -ini:Engine:[DevOptions.Shaders]:PercentageUnusedShaderCompilingThreads=65"
 test -x "$out/Linux/Regicida.sh"
 npm run build
 mkdir -p "$out/server/dist" "$out/client/dist"

@@ -8,7 +8,7 @@ public class Regicida : ModuleRules
         PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
         PublicDependencyModuleNames.AddRange(new [] {
             "Core", "CoreUObject", "Engine", "InputCore", "Slate", "SlateCore",
-            "ApplicationCore", "WebSockets", "Json", "ProceduralMeshComponent"
+            "ApplicationCore", "WebSockets", "Json", "ProceduralMeshComponent", "RenderCore", "RHI"
         });
         foreach (string pattern in new [] {"audio/*.wav", "fonts/*"})
         {

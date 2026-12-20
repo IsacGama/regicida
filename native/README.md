@@ -20,6 +20,12 @@ O primeiro comando instala as dependências dos três workspaces. O segundo comp
 
 As faces vêm de `client/public/assets/tiles`. A preparação lê a frente (JPEG com extensão .png) e o verso (PNG) e produz duas texturas PNG quadradas de 1024 pixels em `Intermediate/CourtArt`, preservando os originais. O material sobrepõe o brasão centralizado ao mapa claro. O mapa escuro recebe o brasão apenas quando uma ficha pública vira durante a Intriga. As duas faces das fichas ocultas ficam sem brasão, com aro neutro.
 
+## Renderização
+
+O pacote Linux inclui Vulkan SM6 e SM5. `Tools/optics.mjs` gera em tempo de preparação os mapas lineares de relevo, rugosidade e oclusão e o ambiente HDR usado nas reflexões. `Tools/materials.py` importa esses dados e cria os materiais. Após alterar a geração, execute `native/Tools/prepare.sh --materials`. Os dados intermediários e o cache de shaders podem ser reconstruídos.
+
+O menu de vídeo oferece perfis de qualidade e um controle independente de sombras por hardware. O controle consulta as capacidades do dispositivo e da API em execução. A luz direcional principal usa sombras por ray tracing quando habilitada. As fontes locais preservam os mapas de sombra. A névoa volumétrica é calculada nos perfis Alto e Ultra. A profundidade de campo atua apenas no menu Ultra para manter todas as fichas em foco durante a partida. O monitor permanece no modo original do sistema. Em tela cheia, reduzir a resolução diminui a escala da cena 3D e mantém a interface nativa.
+
 ## Mesa
 
 - **Jogar contra a IA** abre uma sala privada, com dois adversários por padrão. Em Opções, escolha entre um e cinco adversários, objetivo, mapa, câmera, música e movimento reduzido. Esta modalidade usa a regra multijogador com bots.
@@ -56,6 +62,16 @@ node --test server/test/*.test.cjs
 O teste nativo de desenvolvimento inicia uma partida com duas IAs pelo servidor normal. Usa as mesmas ações de seleção, troca e voto do jogador e grava imagens em `Saved/Screenshots`. Encerra ao chegar ao resultado. Os testes de servidor cobrem os quatro objetivos, dois a seis jogadores, reconexão e desempates.
 
 Para inspecionar o material no executável distribuído, rode `./Jogar.sh -CourtTest -CourtDetails -RenderOffscreen -ForceRes -Unattended` na pasta do pacote. O teste aproxima a câmera durante a Expansão e a Intriga e salva `expansao-detalhe.png` e `intriga-detalhe.png` em `~/.config/Epic/Regicida/Saved/Screenshots`. A partida continua automaticamente após cada captura.
+
+Para comparar perfis na versão Shipping, forneça o caminho do pacote e uma pasta destinada ao diagnóstico. O script abre o mesmo lançador do jogo em modo fora da tela, sem alterar as preferências pessoais. Os dois primeiros comandos jogam uma partida inteira contra duas IAs. O terceiro alterna as opções pelo painel, aguarda a reversão automática e verifica o estado.
+
+```bash
+native/Tools/benchmark.sh /caminho/para/Regicida /pasta/dos/testes raster 3840 2160
+native/Tools/benchmark.sh /caminho/para/Regicida /pasta/dos/testes rt 3840 2160
+native/Tools/benchmark.sh /caminho/para/Regicida /pasta/dos/testes video 3840 2160
+```
+
+Cada execução cria um diretório isolado com um relatório em `Saved/benchmark.txt`, capturas em `Saved/Screenshots` e um resultado de partida ou de vídeo. O relatório mede o intervalo real entre chamadas ao HUD. Para comparar desempenho sem o custo de salvar imagens, use `COURT_TIMING_ONLY=1` antes dos comandos `raster` e `rt`. A taxa de quadros está limitada a 60. As medições incluem animações e esperas e podem refletir outras tarefas do computador. Os tempos não isolam a GPU nem representam a latência de exibição.
 
 ## Empacotamento Linux
 

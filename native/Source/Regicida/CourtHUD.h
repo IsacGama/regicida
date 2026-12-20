@@ -46,6 +46,27 @@ private:
     float S=1,X0=0,Y0=0,W=1600,H=900,MX=0,MY=0,Zoom=1,Elapsed=0,ErrorUntil=0,LastAction=0;
     TMap<FString, FSlateFontInfo> Fonts;
 
+    struct FDisplayChoice
+    {
+        FIntPoint Size=FIntPoint::ZeroValue;
+        int32 Quality=2;
+        bool Fullscreen=true;
+        bool RayShadows=false;
+    };
+    FDisplayChoice Display, Draft;
+    FIntPoint Desktop=FIntPoint::ZeroValue;
+    enum class EDisplayAction : uint8 {None, Preview, Keep, Restore};
+    EDisplayAction DisplayAction=EDisplayAction::None;
+    double DisplayDeadline=0;
+    bool VideoTab=true;
+    void LoadDisplay();
+    void ApplyDisplay(const FDisplayChoice& Choice, bool Resize);
+    void ConfirmDisplay();
+    void UpdateDisplay();
+    void OpenSettings();
+    void SettingsView();
+    TArray<FIntPoint> AvailableSizes(bool Fullscreen) const;
+
     void Event(const FString& Kind,Court::FObject Data);
     void SetState(Court::FState&& NewGame);
     void Error(const FString& What);

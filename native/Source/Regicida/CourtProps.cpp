@@ -17,8 +17,8 @@ const FLinearColor Gold(0.96f, 0.565f, 0.148f);
 const FLinearColor Edge(1.f, 0.758f, 0.32f);
 const FLinearColor Bronze(0.208f, 0.079f, 0.021f);
 const FLinearColor Pearl(0.94f, 0.84f, 0.68f);
-const FLinearColor Ruby(0.66f, 0.012f, 0.032f);
-const FLinearColor Velvet(0.24f, 0.008f, 0.028f);
+const FLinearColor Ruby(0.53f, 0.006f, 0.036f);
+const FLinearColor Velvet(0.19f, 0.006f, 0.022f);
 
 FLinearColor Tone(FLinearColor Color, double Scale)
 {
@@ -186,28 +186,34 @@ void Jewel(FSurface& Metal, FSurface& Stones, FVector Center, FVector Axis,
         return Center + Axis * Depth + Right * (FMath::Cos(Angle) * Width * Size)
                       + Vertical * (FMath::Sin(Angle) * Height * Size);
     };
-    const double Rise = Width * 0.50;
-    Wire(Metal, Edge, Axis, Width * 0.16, 16, [=](double T) { return Point(T * Tau, 1.08, 0.0); });
+    const double Rise = Width * 0.54;
+    Wire(Metal, Brass, Axis, Width * 0.21, 24, [=](double T) { return Point(T * Tau, 1.07, -0.35); });
+    Wire(Metal, Edge, Axis, Width * 0.095, 24, [=](double T) { return Point(T * Tau, 1.04, 0.48); });
+    auto Facet = [&](FVector A, FVector B, FVector C, FLinearColor Tint)
+    {
+        const FVector N = ((B - A) ^ (C - A)).GetSafeNormal();
+        const int32 K = Stones.Vertex(A, N, Tint, 0., 0.);
+        Stones.Vertex(B, N, Tint, 1., 0.);
+        Stones.Vertex(C, N, Tint, 0.5, 1.);
+        Stones.Tri(K, K + 1, K + 2);
+    };
     constexpr int32 Cuts = 8;
     for (int32 I = 0; I < Cuts; ++I)
     {
         const double Angle = Tau * I / Cuts;
         const double Next = Tau * (I + 1) / Cuts;
-        const FVector A = Point(Angle, 1., -0.2);
-        const FVector B = Point(Next, 1., -0.2);
-        const FVector C = Point(Next, 0.56, Rise);
-        const FVector D = Point(Angle, 0.56, Rise);
-        const FVector N = ((B - A) ^ (D - A)).GetSafeNormal();
-        const FLinearColor Tint = Tone(Color, 0.80 + 0.26 * FMath::Sin(Angle) + 0.17 * (I % 2));
-        const int32 K = Stones.Vertex(A, N, Tint, 0., 0.);
-        Stones.Vertex(B, N, Tint, 1., 0.);
-        Stones.Vertex(C, N, Tint, 1., 1.);
-        Stones.Vertex(D, N, Tint, 0., 1.);
-        Stones.Quad(K, K + 1, K + 2, K + 3);
-        const int32 M = Stones.Vertex(D, Axis, Color, 0., 0.);
-        Stones.Vertex(C, Axis, Color, 1., 0.);
-        Stones.Vertex(Center + Axis * Rise, Axis, Tone(Color, 1.4), 0.5, 1.);
-        Stones.Tri(M, M + 1, M + 2);
+        const FVector A = Point(Angle, 1., 0.);
+        const FVector B = Point((Angle + Next) * 0.5, 1., 0.);
+        const FVector C = Point(Next, 1., 0.);
+        const FVector D = Point(Angle, 0.52, Rise);
+        const FVector E = Point(Next, 0.52, Rise);
+        const double Reflection = 0.87 + 0.33 * FMath::Sin(Angle + 0.7);
+        Facet(A, B, D, Tone(Color, Reflection * .58));
+        Facet(B, E, D, I == 2 ? FMath::Lerp(Color, Pearl, .48f) : Tone(Color, Reflection * 1.65));
+        Facet(B, C, E, Tone(Color, Reflection));
+        Facet(D, E, Center + Axis * Rise, Tone(Color, .85 + .18 * (I % 2)));
+        if (I % 2 && Width >= 5.)
+            Bead(Metal, Point(Angle, .95, Width * .13), Width * .136, Edge, 6);
     }
 }
 
@@ -218,9 +224,10 @@ void CrownCap(FSurface& Fabric, FSurface& Metal)
     constexpr int32 Rows = 18;
     auto Dome = [](double A, double Phi)
     {
-        const double Bulge = 4.8 * FMath::Square(FMath::Sin(4. * A));
+        const double Fold = FMath::Square(FMath::Sin(4. * A));
+        const double Bulge = Fold * (6. - 1.65 * FMath::Cos(16. * A + 1.8 * Phi));
         return Radial(A) * ((61. + Bulge) * FMath::Cos(Phi))
-             + Up * (23. + (53. + Bulge) * FMath::Sin(Phi));
+             + Up * (23. + (53. + Bulge * FMath::Cos(Phi)) * FMath::Sin(Phi));
     };
     for (int32 J = 0; J <= Rows; ++J)
     {
@@ -233,21 +240,29 @@ void CrownCap(FSurface& Fabric, FSurface& Metal)
             const FVector Circum = Dome(A + .001, Phi) - Dome(A - .001, Phi);
             const FVector Slope = Dome(A, Phi + .001) - Dome(A, Phi - .001);
             const FVector Normal = J == Rows ? Up : (Circum ^ Slope).GetSafeNormal();
-            Fabric.Vertex(Dome(A, Phi), Normal, Tone(Velvet, 0.58 + 0.5 * FMath::Square(FMath::Sin(4. * A))), U, V);
+            const double Satin = 0.41 + 0.77 * FMath::Square(FMath::Sin(4. * A));
+            Fabric.Vertex(Dome(A, Phi), Normal, Tone(Velvet, Satin * (.68 + .32 * FMath::Sin(Phi * 2.))), U, V);
         }
         if (J > 0) Fabric.Join(Sections);
     }
     for (int32 I = 0; I < 8; ++I)
     {
         const FVector D = Radial(I * Tau / 8.);
-        Wire(Metal, Gold, Up ^ D, 2.2, 18, [=](double T)
+        auto Rib = [=](double T)
         {
             const double Phi = T * UE_DOUBLE_PI * 0.5;
             return D * (63. * FMath::Cos(Phi)) + Up * (23. + 55. * FMath::Sin(Phi));
-        });
+        };
+        Wire(Metal, Brass, Up ^ D, 2.5, 18, Rib);
+        Wire(Metal, Edge, Up ^ D, .82, 18, [=](double T) { return Rib(T) * 1.034; });
+        for (int32 J = 2; J <= 6; ++J)
+            Bead(Metal, Rib(J / 8.) * 1.033, 1.32, Gold, 6);
     }
-    Turn(Metal, FVector::ZeroVector, Gold, 32, {{0, 76}, {12, 77}, {14, 80}, {10, 82}, {0, 82}});
-    Jewel(Metal, Fabric, Up * 82., Up, FVector::ForwardVector, 9., 9., Ruby);
+    Turn(Metal, FVector::ZeroVector, Brass, 32, {{0, 75}, {15, 76}, {17, 79}, {13, 80}, {11, 84}, {0, 84}});
+    Ring(Metal, Up * 79., 16.4, 1., Edge, 32);
+    for (int32 J = 0; J < 16; ++J)
+        Bead(Metal, Radial(J * Tau / 16.) * 13.7 + Up * 81., 1.6, Gold, 8);
+    Jewel(Metal, Fabric, Up * 84., Up, FVector::ForwardVector, 9.4, 9.4, Ruby);
 }
 
 void BuildCrown(FSurface& Fabric, FSurface& Metal)
@@ -257,11 +272,12 @@ void BuildCrown(FSurface& Fabric, FSurface& Metal)
     Turn(Metal, O, Gold, 96, {{59, 0}, {69, 0}, {71, 1.5}, {71, 3.5}, {67, 5}, {66.5, 9},
                               {67, 21}, {71, 24}, {71, 27}, {69, 29}, {60, 28}, {59, 0}});
     Turn(Metal, O, Bronze, 96, {{67, 8.5}, {67.5, 21.5}});
+    Ring(Metal, Up * 3., 71., .72, Edge, 96);
     for (double Z : {7., 22.}) Ring(Metal, Up * Z, 68., 1.2, Edge, 96);
     for (int32 I = 0; I < 64; ++I)
     {
         const FVector D = Radial(I * Tau / 64.);
-        Bead(Fabric, D * 70. + Up * 26., 2.25, Pearl, 6);
+        Bead(Fabric, D * 70. + Up * 26., 2.25, Pearl, 8);
         if (I % 4 != 0) Bead(Metal, D * 68. + Up * 15., 1.95, Gold, 6);
     }
 
@@ -299,86 +315,169 @@ void BuildCrown(FSurface& Fabric, FSurface& Metal)
         }
         Bead(Metal, Local(0., 47.), 7.5, Brass);
         Jewel(Metal, Fabric, Local(0., 47., 6.), D, Right, 5., 5.5, Ruby);
-        Jewel(Metal, Fabric, Local(0., 71., 1.9), D, Right, 5.5, 12., Ruby);
-        Bead(Metal, Local(0., 97.), 3.5, Gold);
+        Jewel(Metal, Fabric, Local(0., 71., 2.9), D, Right, 5.5, 12., Ruby);
+        Bead(Metal, Local(0., 97.), 3.5, Brass);
+        Ring(Metal, Local(0., 98.5), 3.52, .97, Edge, 12);
         Bead(Fabric, Local(0., 103.), 5., Pearl, 12);
         // Shorter points between the lilies.
         Wire(Metal, Edge, Up ^ Mid, 5.5, 2, [=](double T)
         {
             return Mid * (65. + 5. * T) + Up * (27. + T * 42.);
         }, 0.18, 8);
-        Bead(Fabric, Mid * 70. + Up * 70., 3.6, Pearl);
+        for (double Sign : {-1., 1.})
+            Wire(Metal, Gold, Mid, 1.67, 8, [=](double T)
+            {
+                return Mid * (66. + 4. * T) + Up * (32. + T * 34.)
+                     + (Up ^ Mid) * (Sign * 6.7 * FMath::Sin(UE_DOUBLE_PI * T));
+            }, .54);
+        Ring(Metal, Mid * 70. + Up * 66.7, 2.46, .92, Brass, 12);
+        Bead(Fabric, Mid * 70. + Up * 70., 3.7, Pearl);
     }
 }
 
-FVector Candlestick(FSurface& Matte, FSurface& Metal, FVector Base, double Stem, double Length, double Phase)
+// Fluted column, turned foot and contrasting bands of polished brass.
+void CandleStand(FSurface& Metal, FVector Base, double Height)
 {
-    const FLinearColor Wax(0.87f, 0.692f, 0.405f);
-    const FLinearColor Warm(1.f, 0.88f, 0.58f);
-    Turn(Metal, Base, Brass, 32, {{0, 0}, {29, 0}, {29.5, 2}, {28, 4}, {25, 5}, {24, 7},
-                                  {25, 8}, {15, 11}, {11, 14}, {7, 19}, {6, Stem - 14}, {9, Stem - 10},
-                                  {8, Stem - 8}, {16, Stem - 6}, {23, Stem - 1}, {23, Stem + 1},
-                                  {21, Stem + 1}, {16, Stem - 2}, {0, Stem - 2}});
-    Ring(Metal, Base + Up * 4., 27.4, 0.9, Gold, 32);
-    Ring(Metal, Base + Up * (Stem + 1.), 22., 1.2, Gold, 32);
-    Bead(Metal, Base + Up * (10. + Stem * 0.46), 9., Gold, 12);
-    const FVector Cup = Base + Up * Stem;
-    Turn(Metal, Cup, Gold, 24, {{11, -3}, {15, -2}, {14, 2}, {14, 5}, {15, 7}, {13, 8}, {11, 7}});
+    const FLinearColor Aged(.337f, .135f, .044f);
+    Turn(Metal, Base, Aged, 40, {{0, 0}, {28, 0}, {29.2, 2}, {28, 4}, {24, 5}, {24, 7},
+                                {25, 8}, {15, 11}, {10, 14}, {6.4, 18}, {5., Height - 13},
+                                {8, Height - 11}, {8, Height - 8}, {6, Height - 6}});
+    Ring(Metal, Base + Up * 3., 28.45, .86, Gold, 40);
+    Ring(Metal, Base + Up * 7.6, 24.34, .74, Gold, 40);
+    Ring(Metal, Base + Up * 16., 8.6, 1.16, Brass, 24);
+    for (int32 I = 0; I < 12; ++I)
+    {
+        const FVector D = Radial(I * Tau / 12.);
+        Wire(Metal, Brass, Up ^ D, .86, 1, [=](double T)
+        {
+            return Base + D * (6.5 - 1.5 * T) + Up * FMath::Lerp(17., Height - 12., T);
+        }, .66);
+        Bead(Metal, Base + D * 23.7 + Up * 5.6, 1.37, Brass, 6);
+    }
+    const FVector Knob = Base + Up * (.47 * Height + 4.);
+    Bead(Metal, Knob, 8.63, Brass, 16);
+    Ring(Metal, Knob, 8.5, 1.1, Gold, 24);
+}
+
+void CandleArm(FSurface& Metal, FVector Base, FVector Span)
+{
+    const FVector Across = Span.GetSafeNormal();
+    const FVector Side = Up ^ Across;
+    auto Arch = [=](double T)
+    {
+        const double Angle = T * UE_DOUBLE_PI;
+        return Base + Span * (.5 - .5 * FMath::Cos(Angle))
+                    + Up * (44. - 5. * T - 23. * FMath::Sin(Angle));
+    };
+    Wire(Metal, Brass, Side, 3.94, 28, Arch, .74, 10);
+    for (double Sign : {-1., 1.})
+    {
+        Wire(Metal, Gold, Side, .83, 24, [=](double T)
+        {
+            return Arch(T) + Side * (Sign * (3.78 - T));
+        });
+    }
+    // Cast scroll rising from the bottom of each arm.
+    Wire(Metal, Brass, Side, 2.67, 28, [=](double T)
+    {
+        const double Angle = T * Tau * 1.21;
+        const double R = 12.8 - 9.4 * T;
+        return Arch(.5) + Across * (R * FMath::Sin(Angle)) + Up * (12.8 - R * FMath::Cos(Angle));
+    }, .46, 8);
+    Turn(Metal, Base + Span, Brass, 16, {{0., 35.}, {5., 37.}, {5.8, 40.}, {5., 43.}});
+}
+
+FVector CandleCup(FSurface& Matte, FSurface& Metal, FVector Cup, double Length, double Phase)
+{
+    Turn(Metal, Cup, Brass, 40, {{5, -10}, {7, -8}, {13, -5}, {18, -1}, {18, 1},
+                                 {16, 1}, {13, -2}, {8, -3}});
+    Ring(Metal, Cup + Up, 17.7, .92, Gold, 40);
+    Ring(Metal, Cup - Up * 7., 8.85, .84, Gold, 28);
+    Turn(Metal, Cup, Bronze, 28, {{9, -3}, {12, -2}, {11, 3}, {12, 6}, {9, 7}, {8, 5}});
+    Ring(Metal, Cup + Up * 5., 11.5, .84, Brass, 28);
+
+    const FLinearColor Wax(.635f, .467f, .257f);
+    const FLinearColor Warm(.785f, .473f, .134f);
     const FVector Tip = Cup + Up * Length;
-    Turn(Matte, Cup, Wax, 28, {{12, 0}, {12.1, Length - 10}, {12, Length - 4}});
-    // Irregular wax rim, sloping into a shallow pool around the wick.
-    constexpr int32 Sides = 40;
-    for (int32 J = 0; J < 4; ++J)
+    auto LipHeight = [=](double A)
+    {
+        return 1.82 * FMath::Sin(3. * A + Phase) + 1.06 * FMath::Cos(7. * A + Phase);
+    };
+    // Blend a warm rim into the cooler wax and turn it inwards to the pool.
+    constexpr int32 Sides = 48;
+    for (int32 J = 0; J < 7; ++J)
     {
         for (int32 I = 0; I <= Sides; ++I)
         {
             const double U = static_cast<double>(I) / Sides;
             const double A = Tau * U;
             const FVector Out = Radial(A);
-            const double H = 1.65 * FMath::Sin(3. * A + Phase) + 1.1 * FMath::Cos(7. * A + Phase);
-            const FVector2D Profile[] = {{12., -4.}, {12.25, H}, {9., H - 0.4}, {6., -3.3}};
-            Matte.Vertex(Tip + Out * Profile[J].X + Up * Profile[J].Y,
-                         Out * (1. - J * 0.55) + Up * (J == 0 ? 0. : 0.88),
-                         J == 0 ? Wax : Warm, U, J / 3.);
+            const double H = LipHeight(A);
+            const double Grain = .15 * FMath::Sin(11. * A + Phase) + .13 * FMath::Cos(5. * A + Phase);
+            const FVector2D Profile[] = {{9., 0.}, {9. + Grain, Length - 13.}, {9.12 + Grain, Length - 4.},
+                                         {9.2 + Grain, Length + H - .75}, {8.4, Length + H},
+                                         {6.9, Length + H - .38}, {4.9, Length - 3.8}};
+            const FVector Normal = J < 3 ? Out : Out * (4. - J) + Up * (J == 4 ? 1. : .68);
+            const FLinearColor Tint = J > 2 ? Warm : Tone(Wax, J == 0 ? .47 : .94 + Grain * .14);
+            Matte.Vertex(Cup + Out * Profile[J].X + Up * Profile[J].Y, Normal, Tint, U, J / 6.);
         }
         if (J > 0) Matte.Join(Sides);
     }
-    for (int32 I = 0; I < 6; ++I)
+    for (int32 I = 0; I < 7; ++I)
     {
-        const double A = I * Tau / 6. + Phase;
-        const double Drop = FMath::Min(Length - 11., 9. + 16. * FMath::Square(FMath::Sin(I * 1.9 + Phase)));
-        const FVector Out = Radial(A);
-        auto Drip = [=](double T) { return Tip + Out * 11.7 - Up * (4. + T * Drop); };
-        Wire(Matte, Wax, Out, 1.65, 2, Drip, 0.68);
-        Bead(Matte, Drip(1.), 1.5, Wax, 6);
+        const double A = I * Tau / 7. + Phase + .21 * FMath::Sin(4. * I);
+        const double H = LipHeight(A) - 2.;
+        const double Drop = FMath::Min(Length + H - 8., 5. + 22. * FMath::Square(FMath::Sin(I * 1.9 + Phase)));
+        const double R = 1.45 + .38 * FMath::Sin(2. * I + Phase);
+        auto Drip = [=](double T)
+        {
+            return Tip + Radial(A + .072 * FMath::Sin(6. * T)) * 8.72 + Up * (H - T * Drop);
+        };
+        Wire(Matte, Tone(Wax, 1.1), Radial(A), R, 7, Drip, .48, 8);
+        Bead(Matte, Drip(1.), R * .84, Wax, 8);
     }
-    Turn(Matte, Tip, Warm, 24, {{6.2, -3.3}, {0, -3.3}});
-    Wire(Matte, FLinearColor(0.023f, 0.009f, 0.001f), FVector::ForwardVector, 0.84, 1, [=](double T)
+    Turn(Matte, Tip, Warm, 28, {{5., -3.8}, {0, -3.8}});
+    Wire(Matte, FLinearColor(.026f, .011f, .002f), FVector::ForwardVector, .62, 4, [=](double T)
     {
-        return Tip + FVector(0., T, -3.5 + T * 8.);
-    });
-    return Tip + Up * 2.;
+        return Tip + FVector(0., -1.3 * T * T, -4. + T * 7.8);
+    }, .68);
+    return Tip + Up * 1.05;
 }
 
 void FlameShape(FSurface& S)
 {
-    constexpr int32 Sides = 12;
-    constexpr int32 Rows = 10;
-    for (int32 J = 0; J <= Rows; ++J)
+    // The blue base sits just above the charred wick. The yellow mantle
+    // broadens and bends before tapering into a fine, darker orange tongue.
+    struct FSection { double Height; double Radius; FLinearColor Tint; };
+    const FSection Profile[] = {
+        {0.0, 0.0, {.014f, .032f, .105f}},
+        {0.8, 1.6, {.029f, .062f, .155f}},
+        {1.9, 2.54, {.224f, .062f, .018f}},
+        {3.7, 3.28, {.60f, .237f, .026f}},
+        {6.1, 3.6, {.80f, .496f, .173f}},
+        {8.8, 3.23, {.72f, .359f, .052f}},
+        {11.3, 2.52, {.57f, .195f, .012f}},
+        {14.8, 1.67, {.54f, .148f, .009f}},
+        {17.2, 1.16, {.47f, .107f, .009f}},
+        {20., .51, {.34f, .075f, .005f}},
+        {23., 0., {.19f, .035f, .004f}}
+    };
+    constexpr int32 Sides = 16;
+    bool First = true;
+    for (const FSection& Row : Profile)
     {
-        const double T = static_cast<double>(J) / Rows;
-        const double Radius = 7.3 * FMath::Sqrt(T) * FMath::Square(1. - T) * 2.2;
-        const FVector Center(0.7 * T, 2.8 * T * T * T, T * 23.);
-        const FLinearColor Tint = T < .25 ? FLinearColor(.85f, .29f, .035f)
-                                : T < .65 ? FLinearColor(1.f, .87f, .39f)
-                                          : FLinearColor(1.f, .52f, .09f);
+        const double T = Row.Height / 23.;
+        const FVector Center(.8 * FMath::Sin(T * Tau), 3.5 * T * T * T - .53, Row.Height);
         for (int32 I = 0; I <= Sides; ++I)
         {
             const double U = static_cast<double>(I) / Sides;
             const FVector D = Radial(U * Tau);
-            S.Vertex(Center + D * Radius, D + Up * (T - 0.18), Tint, U, T);
+            const double Waver = .08 * FMath::Sin(2. * Tau * U + 5. * T);
+            S.Vertex(Center + D * (Row.Radius * (1. + Waver)), D + Up * (T - .22),
+                     Tone(Row.Tint, .86 + Waver), U, T);
         }
-        if (J > 0) S.Join(Sides);
+        if (!First) S.Join(Sides);
+        First = false;
     }
 }
 
@@ -511,9 +610,9 @@ void FCourtProps::Build(AActor* Owner, UMaterialInterface* VertexMaterial, UMate
 
     FSurface Matte, Metal, Fire;
     FlameShape(Fire);
-    auto Candle = [&](double X, double Y, double Stem, double Length, float Phase, float Intensity)
+    auto Candle = [&](FVector Cup, double Length, float Phase, float Intensity, float Radius, bool Key)
     {
-        const FVector Tip = Candlestick(Matte, Metal, FVector(X, Y, TableZ), Stem, Length, Phase);
+        const FVector Tip = CandleCup(Matte, Metal, Cup, Length, Phase);
         UProceduralMeshComponent* Mesh = MakeMesh(Owner, Tip);
         Mesh->SetCastShadow(false);
         Fire.Submit(Mesh, 0, GlowMaterial);
@@ -521,31 +620,52 @@ void FCourtProps::Build(AActor* Owner, UMaterialInterface* VertexMaterial, UMate
         Light->SetMobility(EComponentMobility::Movable);
         Light->SetupAttachment(Owner->GetRootComponent());
         Light->SetAbsolute(true, true, true);
-        Light->SetWorldLocation(Tip + Up * 13.);
-        Light->SetCastShadows(false);
-        Light->SetUseInverseSquaredFalloff(true);
-        Light->SetIntensityUnits(ELightUnits::Candelas);
+        Light->SetWorldLocation(Tip + Up * 9.);
+        Light->SetCastShadows(Key && bCandleShadows);
+        Light->SetVolumetricScatteringIntensity(0.f);
+        Light->SetCastRaytracedShadows(ECastRayTracedShadow::Disabled);
+        // Bound the near field to keep the wax, wick and brass readable.
+        Light->SetUseInverseSquaredFalloff(false);
+        Light->SetIntensityUnits(ELightUnits::Unitless);
+        Light->SetLightFalloffExponent(2.15f);
         Light->SetIntensity(Intensity);
-        Light->SetLightColor(FLinearColor(1.f, 0.48f, 0.165f));
-        Light->SetAttenuationRadius(276.f);
-        Light->SetSourceRadius(7.f);
+        Light->SetLightColor(FLinearColor(1.f, .416f, .126f));
+        Light->SetAttenuationRadius(Radius);
+        Light->SetSourceRadius(6.f);
+        Light->SetSoftSourceRadius(8.f);
+        Light->SetSpecularScale(.65f);
         Light->RegisterComponent();
         FFlame& Flame = Flames.AddDefaulted_GetRef();
         Flame.Mesh = Mesh;
         Flame.Light = Light;
         Flame.Phase = Phase;
         Flame.Intensity = Intensity;
+        Flame.bKeyLight = Key;
     };
-    Candle(238., 387., 72., 66., 0.7f, 42.f);
-    Candle(173., 417., 45., 42., 2.6f, 27.f);
-    Candle(254., 461., 53., 58., 4.6f, 31.f);
-    Candle(-253., -470., 66., 62., 1.1f, 41.f);
-    Candle(-319., -395., 44., 36., 3.9f, 26.f);
+    const FVector Foot(345., 229., TableZ);
+    const FVector Arm(-15., 59., 0.);
+    CandleStand(Metal, Foot, 70.);
+    CandleArm(Metal, Foot, -Arm);
+    CandleArm(Metal, Foot, Arm);
+    Candle(Foot + Up * 70., 45., .7f, 6.1f, 237.f, true);
+    Candle(Foot - Arm + Up * 49., 33., 2.6f, 3.2f, 151.f, false);
+    Candle(Foot + Arm + Up * 49., 26., 4.6f, 3.f, 145.f, false);
+
+    // The regent's crown occupies (155, 412) at the end of play.
+    const FVector Right(257., 347., TableZ);
+    const FVector Far(-250., -435., TableZ);
+    const FVector Near(-282., -365., TableZ);
+    CandleStand(Metal, Right, 47.);
+    CandleStand(Metal, Far, 66.);
+    CandleStand(Metal, Near, 44.);
+    Candle(Right + Up * 47., 39., 5.7f, 5.8f, 202.f, false);
+    Candle(Far + Up * 66., 52., 1.1f, 7.3f, 238.f, true);
+    Candle(Near + Up * 44., 35., 3.9f, 4.25f, 176.f, false);
 
     Letter(Matte, Metal, FVector(-184., 446., TableZ));
     Coins(Metal, FVector(62., 389., TableZ), 5);
     Coins(Metal, FVector(35., 416., TableZ), 3);
-    Coins(Metal, FVector(83., 427., TableZ), 1);
+    Coins(Metal, FVector(63., 450., TableZ), 1);
     Coins(Metal, FVector(-8., 412., TableZ), 1);
     Coins(Metal, FVector(-330., -445., TableZ), 3);
     Coins(Metal, FVector(-311., -494., TableZ), 1);
@@ -559,17 +679,26 @@ void FCourtProps::Tick(float Seconds)
     for (const FFlame& Flame : Flames)
     {
         const float T = Seconds + Flame.Phase;
-        const float Wind = 0.6f * FMath::Sin(2.3f * T) + 0.4f * FMath::Sin(6.f * T);
-        const float Pulse = 0.5f * FMath::Sin(8.7f * T) + 0.28f * FMath::Sin(13.2f * T)
-                          + 0.22f * FMath::Sin(20.1f * T);
+        const float Wind = .42f * FMath::Sin(2.1f * Seconds) + .36f * FMath::Sin(3.9f * T)
+                         + .22f * FMath::Sin(6.3f * T);
+        const float Pulse = .51f * FMath::Sin(8.7f * T + Wind) + .28f * FMath::Sin(13.2f * T)
+                          + .21f * FMath::Sin(19.9f * T);
         if (UProceduralMeshComponent* Mesh = Flame.Mesh.Get())
         {
-            Mesh->SetWorldRotation(FRotator(4.2f * Wind, 45.f * Wind, 8.f * Wind));
-            Mesh->SetWorldScale3D(FVector(1. - .09 * Pulse, 1. - .06 * Pulse, 1. + .16 * Pulse));
+            Mesh->SetWorldRotation(FRotator(3.f * Wind, 32.f * Wind + 54.f * Flame.Phase, 6.5f * Wind));
+            Mesh->SetWorldScale3D(FVector(1. - .12 * Pulse, 1. - .07 * Pulse, 1. + .14 * Pulse - .08 * Wind * Wind));
         }
         if (UPointLightComponent* Light = Flame.Light.Get())
-            Light->SetIntensity(Flame.Intensity * (1.f + .11f * Pulse + .035f * Wind));
+            Light->SetIntensity(Flame.Intensity * (1.f + .072f * Pulse + .029f * Wind));
     }
+}
+
+void FCourtProps::SetQuality(int32 Quality)
+{
+    bCandleShadows = Quality == 2;
+    for (const FFlame& Flame : Flames)
+        if (Flame.bKeyLight && Flame.Light.IsValid())
+            Flame.Light->SetCastShadows(bCandleShadows);
 }
 
 void FCourtProps::SetCrown(FVector Location, float Yaw)

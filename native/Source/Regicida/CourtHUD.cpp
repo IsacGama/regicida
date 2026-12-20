@@ -37,9 +37,10 @@ void ACourtHUD::BeginPlay()
         GConfig->GetBool(TEXT("Court"),TEXT("Night"),Night,GGameUserSettingsIni);
         GConfig->GetBool(TEXT("Court"),TEXT("QuickMotion"),MutedMotion,GGameUserSettingsIni);
     }
-    if(GEngine)GEngine->SetMaxFPS(60.f);
     Table=GetWorld()->SpawnActor<ACourtTable>();
     Table->Build(PlayerOwner);
+    LoadDisplay();
+    if(GEngine)GEngine->SetMaxFPS(60.f);
     Table->SetNight(Night);
     Table->Sound=[this](const FString& Sound){Audio.Play(Sound);};
     Audio.SetMusic(Music);Audio.SetEffects(Effects); Audio.Start(GetWorld());
@@ -209,6 +210,7 @@ void ACourtHUD::Tick(float DT)
     Super::Tick(DT);
     if(!Net||!Table)return;
     Elapsed+=DT;
+    UpdateDisplay();
     Net->Tick(DT);
     if(!Pending.IsEmpty() && !Table->Busy())
     {
@@ -227,6 +229,12 @@ void ACourtHUD::Tick(float DT)
 void ACourtHUD::Input()
 {
     auto Key=[this](FKey K){return PlayerOwner->WasInputKeyJustPressed(K);};
+    if(DisplayDeadline>0)
+    {
+        if(Key(EKeys::Escape)||Key(EKeys::RightMouseButton))DisplayAction=EDisplayAction::Restore;
+        else if(Key(EKeys::Enter))DisplayAction=EDisplayAction::Keep;
+        return;
+    }
     if(Key(EKeys::Escape)||Key(EKeys::RightMouseButton))
     {
         if(!EditField.IsEmpty())EditField.Reset();
@@ -234,7 +242,7 @@ void ACourtHUD::Input()
         else if(Selection>=0)Selection=Other=-1;
         else if(Page==EPage::Lobby || Page==EPage::Playing)Modal=EPanel::Leave;
         else if(Page!=EPage::Main)Leave();
-        else Modal=EPanel::Settings;
+        else OpenSettings();
         return;
     }
     if(Modal!=EPanel::None)return;

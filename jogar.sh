@@ -109,5 +109,27 @@ if [[ -z $url ]]; then
 fi
 
 printf 'Regicida — servidor %s\n' "$url"
+# O jogo escolhe o modo nativo na primeira execução e restaura o último modo
+# confirmado nas demais. Argumentos explícitos valem só para esta sessão.
+video=()
+modo=0 tamanho=0 teste=0
+for arg in "$@"; do
+    case "${arg,,}" in
+        -res=*) modo=1 tamanho=1 ;;
+        -resx=*|-resy=*) tamanho=1 ;;
+        -windowed|-fullscreen) modo=1 ;;
+        -renderoffscreen) teste=1 ;;
+    esac
+done
+if (( teste && !tamanho )); then
+    # O SDL virtual pode anunciar uma tela de 0 × 0 com -ForceRes.
+    video+=(-ResX=1920 -ResY=1080)
+fi
+if (( !modo && (tamanho || teste) )); then video+=(-windowed); fi
+if (( !teste )) && [[ ${XDG_SESSION_TYPE:-} == wayland && ! -v SDL_VIDEO_WAYLAND_SCALE_TO_DISPLAY ]]; then
+    # A janela SDL da UE 5.7 não pede HIGH_PIXEL_DENSITY. No Wayland, solicite
+    # pixels físicos só para o jogo, sem trocar o driver ou a escala do desktop.
+    export SDL_VIDEO_WAYLAND_SCALE_TO_DISPLAY=1
+fi
 # Mantenha a trava no lançador. Processos auxiliares da Unreal podem sobreviver ao jogo.
-"${cliente[@]}" -game -windowed -ResX=1440 -ResY=810 -nosplash "-ServerUrl=$url" "$@" 8>&-
+"${cliente[@]}" -game -nosplash "-ServerUrl=$url" "${video[@]}" "$@" 8>&-

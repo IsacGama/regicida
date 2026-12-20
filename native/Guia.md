@@ -10,6 +10,22 @@ Escolha **Jogar contra a IA**. Você começa com dois adversários. Para mudar i
 
 Sua Casa aparece à direita. Só você sabe qual é. Tente fazê-la chegar ao trono sem se denunciar. Se outra Casa ganhar, ainda dá para vencer descobrindo quem a representa.
 
+## Imagem e desempenho
+
+Entre em **Opções → Vídeo** pelo menu ou durante a partida. A primeira abertura usa a resolução do monitor em tela cheia sem bordas. Em uma tela 4K, selecione **3840 × 2160**, escolha **Ultra** e clique em **Aplicar**. Você tem 15 segundos para clicar em **Manter e salvar** ou pressionar **Enter**. **Esc** restaura a configuração anterior.
+
+Para começar direto no perfil máximo, use o atalho local **Regicida Ultra** ou execute `./Jogar.sh -CourtUltra -CourtRTX`. Ele pede a resolução nativa em tela cheia e liga as sombras por hardware quando disponíveis. Para voltar a usar a última configuração que você salvou, inicie pelo atalho comum **Regicida**.
+
+| Perfil | O que muda |
+| --- | --- |
+| Leve | Mantém as sombras principais com menos detalhe e desativa a névoa volumétrica. |
+| Alto | Acrescenta luz volumétrica e sombras de contato. |
+| Ultra | Acrescenta sombras locais das velas, reflexos de tela, sombras principais mais detalhadas e profundidade de campo no menu. |
+
+Em **Sombras por ray tracing**, escolha **Ligadas** para calcular por hardware a sombra da luz principal. Essa opção depende da GPU, do driver e do suporte a Vulkan SM6. As velas usam mapas de sombra. Se o desempenho cair, experimente primeiro desligar o ray tracing e depois reduzir a resolução 3D para 2560 × 1440. Em tela cheia, o texto e os controles permanecem na resolução do monitor. No modo janela, o tamanho precisa caber na área disponível.
+
+Para abrir uma janela menor uma única vez, execute `./Jogar.sh -windowed -ResX=1440 -ResY=810`. Se houver incompatibilidade ao iniciar, use `./Jogar.sh -sm5 -windowed -ResX=1440 -ResY=810` para abrir com o renderizador sem ray tracing.
+
 ## Como jogar
 
 1. **Expansão** · Na sua vez, clique no topo de uma das três pilhas e escolha um destino marcado com **+**. Você pode jogar fichas de qualquer Casa. As 36 fichas formarão um quadrado de 6 × 6.
@@ -37,7 +53,7 @@ Nos grupos, diagonais não conectam fichas.
 | Aproximar e afastar | Roda do mouse |
 | Esconder ou revelar sua Casa | **H** |
 
-Em **Opções**, alterne entre os mapas **Costa do Reino** e **Mar das Estrelas**, reduza as animações ou ajuste a música e os efeitos. O mapa muda a aparência da sua mesa. O objetivo define como todos pontuam.
+Em **Opções → Mesa e som**, alterne entre os mapas **Costa do Reino** e **Mar das Estrelas**, reduza as animações ou ajuste a música e os efeitos. O mapa muda a aparência da sua mesa. O objetivo define como todos pontuam.
 
 ## Jogar com outras pessoas
 

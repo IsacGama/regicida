@@ -33,13 +33,15 @@ struct FShape
     TArray<int32> Ind;
     TArray<UV> Tex;
     TArray<C> Colors;
+    TArray<FProcMeshTangent> Tangents;
     void Quad(V A,V B,V D,V E,C Tone, float Repeat=1)
     {
         int32 I=P.Num();
         V Normal=V::CrossProduct(D-A,B-A).GetSafeNormal();
         P.Append({A,B,D,E});
         Tex.Append({UV(0,0),UV(Repeat,0),UV(Repeat,Repeat),UV(0,Repeat)});
-        for(int J=0;J<4;++J){Colors.Add(Tone);N.Add(Normal);}
+        const FProcMeshTangent Tangent((B-A).GetSafeNormal(),true);
+        for(int J=0;J<4;++J){Colors.Add(Tone);N.Add(Normal);Tangents.Add(Tangent);}
         Ind.Append({I,I+1,I+2,I,I+2,I+3});
     }
     void Face(float X,float Y,float Z,float Half,C Tone,float Repeat=1,bool Back=false)
@@ -63,7 +65,7 @@ struct FShape
     }
     void Publish(UProceduralMeshComponent* Mesh,int Index,UMaterialInterface* Mat)
     {
-        Mesh->CreateMeshSection_LinearColor(Index,P,Ind,N,Tex,Colors,TArray<FProcMeshTangent>{},false,false);
+        Mesh->CreateMeshSection_LinearColor(Index,P,Ind,N,Tex,Colors,Tangents,false,false);
         Mesh->SetMaterial(Index,Mat);
     }
 };
@@ -114,29 +116,13 @@ void ACourtTable::Build(APlayerController* PC)
     CreateFurniture();
     for(auto& T:Pieces) CreateTile(T);
     Props.Build(this, Materials[0],Materials[1],Materials[2]);
-    auto* Sun=NewObject<UDirectionalLightComponent>(this);
-    Sun->SetMobility(EComponentMobility::Movable);
-    Sun->SetWorldRotation(FRotator(-53,38,0));
-    Sun->SetLightColor(C(1,.86f,.68f)); Sun->SetIntensity(2.65f);
-    Sun->DynamicShadowDistanceMovableLight=3400;
-    Sun->LightSourceAngle=4.f;
-    Sun->RegisterComponent();
-    auto* Fill=NewObject<UDirectionalLightComponent>(this);
-    Fill->SetMobility(EComponentMobility::Movable);
-    Fill->SetWorldRotation(FRotator(-32,-127,0));
-    Fill->SetLightColor(C(.52f,.72f,1)); Fill->SetIntensity(1.95f); Fill->SetCastShadows(false);
-    Fill->RegisterComponent();
     Eye=GetWorld()->SpawnActor<ACameraActor>();
     auto* Lens=Eye->GetCameraComponent();
     Lens->bConstrainAspectRatio=false;
     Lens->bOverrideAspectRatioAxisConstraint=true;
     Lens->AspectRatioAxisConstraint=AspectRatio_MaintainXFOV;
     Lens->SetFieldOfView(44.f);
-    FPostProcessSettings& FX=Lens->PostProcessSettings;
-    FX.bOverride_VignetteIntensity=true; FX.VignetteIntensity=.52f;
-    FX.bOverride_BloomIntensity=true; FX.BloomIntensity=.26f;
-    FX.bOverride_AmbientOcclusionIntensity=true;FX.AmbientOcclusionIntensity=1.3f;
-    FX.bOverride_AmbientOcclusionRadius=true;FX.AmbientOcclusionRadius=38.f;
+    CreateLighting();
     PC->bAutoManageActiveCameraTarget=false;
     PC->SetViewTarget(Eye);
     ShowMenu();
@@ -144,6 +130,8 @@ void ACourtTable::Build(APlayerController* PC)
 
 void ACourtTable::SetNight(bool Night)
 {
+    NightLighting=Night;
+    RefreshLighting();
     Paper->SetTextureParameterValue(TEXT("Artwork"),Night?NightMap:DayMap);
 }
 
@@ -243,6 +231,7 @@ FVector ACourtTable::PileLabel(int I) const {return Stack(I,0)+V(-48,0,4);}
 void ACourtTable::ShowMenu()
 {
     Menu=true; Time=Length=0;Scored=false;
+    RefreshLighting();
     Props.SetCrown({38,103,1},-18.f);
     for(int I=0;I<36;I++)
     {
@@ -270,7 +259,9 @@ void ACourtTable::Arrange(const Court::FState& State,bool Intro,bool Instant)
 {
     using namespace Court;
     bool Fresh=Menu;
-    Menu=false;Dealing=Fresh && Intro && !Instant;
+    Menu=false;
+    if(Fresh)RefreshLighting();
+    Dealing=Fresh && Intro && !Instant;
     Scored=!State.Expand() && !State.Intrigue();
     Props.SetCrown({155,412,Scored?-19.0:-540.0},32);
     float Row=(State.MinR+State.MaxR)*.5f,Col=(State.MinC+State.MaxC)*.5f;
@@ -362,6 +353,7 @@ void ACourtTable::Animate(float Delta,float Ratio,bool Top,float Zoom,int32 Sele
     const float D=FMath::Lerp(890.f,(Top?1670.f:1475.f)*Zoom,Blend)*FMath::Max(1.f,Ratio/1.77778f);
     const V Focus=FMath::Lerp(V(-23,-8,41),V(Top?0:-27,35,12),double(Blend));
     Eye->SetActorLocationAndRotation(Focus-Aim.Vector()*D,Aim);
+    LensFocus(D);
     if(Menu)return;
     Time+=Delta;
     if(!Hit && Length>0 && Time>=(Dealing?1.83f:(Swapping?.33f:.5f)))

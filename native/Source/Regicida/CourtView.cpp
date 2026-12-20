@@ -7,6 +7,7 @@
 #include "CanvasItem.h"
 #include "Engine/Engine.h"
 #include "HAL/PlatformApplicationMisc.h"
+#include "HAL/PlatformTime.h"
 #include "Fonts/CompositeFont.h"
 #include "Fonts/FontMeasure.h"
 #include "Framework/Application/SlateApplication.h"
@@ -167,7 +168,7 @@ void ACourtHUD::MainMenu()
     if(Button(TEXT("Criar mesa"),125,506,390,58,0,!Admitting)){Page=EPage::Create;}
     if(Button(TEXT("Entrar em mesa"),125,580,390,58,0,!Admitting)){Page=EPage::Join;Net->Emit(TEXT("list_rooms"),nullptr);}
     if(Button(TEXT("Como jogar"),125,670,188,46))Modal=EPanel::Rules;
-    if(Button(TEXT("Opções"),327,670,188,46))Modal=EPanel::Settings;
+    if(Button(TEXT("Opções"),327,670,188,46))OpenSettings();
     Text(Online?TEXT("Servidor conectado"):TEXT("Conectando ao servidor…"),320,775,17,Online?Sea:Dim,400,1);
     if(Button(TEXT("Sair"),1450,814,106,44))UKismetSystemLibrary::QuitGame(this,PlayerOwner,EQuitPreference::Quit,false);
 }
@@ -338,7 +339,7 @@ void ACourtHUD::StatusBar()
     Text(Stage,750,37,27,Ivory,540,1,1);
     if(Button(Top?TEXT("Perspectiva"):TEXT("Vista aérea"),1090,16,147,43))Top=!Top;
     if(Button(TEXT("Regras"),1249,16,103,43))Modal=EPanel::Rules;
-    if(Button(TEXT("Opções"),1364,16,103,43))Modal=EPanel::Settings;
+    if(Button(TEXT("Opções"),1364,16,103,43))OpenSettings();
     if(Button(TEXT("Sair"),1479,16,92,43))Modal=EPanel::Leave;
 }
 void ACourtHUD::PlayView()
@@ -485,19 +486,8 @@ void ACourtHUD::ModalView()
     }
     else if(Modal==EPanel::Settings)
     {
-        Text(TEXT("Opções"),800,144,44,Gold,688,1,1);
-        auto Switch=[this](const FString& Title,const FString& Label,int Y){
-            Text(Title,449,Y,22,Ivory,316,0,2);return Button(Label,801,Y-22,354,44);
-        };
-        if(Switch(TEXT("Mapa da mesa"),Night?TEXT("Mar das Estrelas"):TEXT("Costa do Reino"),225)){Night=!Night;Table->SetNight(Night);}
-        if(Switch(TEXT("Câmera"),Top?TEXT("Vista aérea"):TEXT("Perspectiva"),285))Top=!Top;
-        if(Switch(TEXT("Animações"),MutedMotion?TEXT("Reduzidas"):TEXT("Completas"),345))MutedMotion=!MutedMotion;
-        if(Switch(TEXT("Música"),Music?TEXT("Ligada"):TEXT("Desligada"),405)){Music=!Music;Audio.SetMusic(Music);}
-        if(Switch(TEXT("Efeitos sonoros"),Effects?TEXT("Ligados"):TEXT("Desligados"),465)){Effects=!Effects;Audio.SetEffects(Effects);}
-        Ribbon(450,521,702);
-        if(Switch(TEXT("Adversários na partida rápida"),N(Bots)+TEXT("   ·   IA"),575))Bots=Bots%5+1;
-        if(Switch(TEXT("Objetivo na partida rápida"),ObjectiveName(Objective),635))Objective=(Objective+1)%5;
-        Text(TEXT("Roda do mouse aproxima a mesa. Clique direito cancela a seleção."),800,698,18,Dim,660,1);
+        SettingsView();
+        return;
     }
     else if(Modal==EPanel::Crowning)
     {
@@ -518,4 +508,85 @@ void ACourtHUD::ModalView()
         Text(Game.Players.Num()<=3?TEXT("Basta um voto para derrubar o regente."):TEXT("Dois votos no mesmo alvo derrubam o regente."),800,696,21,Sea,692,1);
     }
     if(Button(Modal==EPanel::Crowning?TEXT("Ir à votação"):TEXT("Voltar"),573,743,454,51,1)){Modal=EPanel::None;Save();}
+}
+
+void ACourtHUD::SettingsView()
+{
+    static const TCHAR* Profiles[]={TEXT("Leve"),TEXT("Alto"),TEXT("Ultra")};
+    auto SizeName=[](FIntPoint Size){return N(Size.X)+TEXT(" × ")+N(Size.Y);};
+    if(DisplayDeadline>0)
+    {
+        Text(TEXT("Manter estas opções?"),800,250,39,Gold,700,1,1);
+        Text((Draft.Fullscreen?FString(TEXT("Tela cheia")):FString(TEXT("Janela")))+TEXT("    ·    ")+
+             SizeName(Draft.Size)+TEXT("    ·    ")+Profiles[Draft.Quality],800,333,26,Ivory,700,1,2);
+        Ribbon(450,391,700);
+        const int32 Seconds=FMath::Max(0,FMath::CeilToInt(DisplayDeadline-FPlatformTime::Seconds()));
+        Text(TEXT("As opções anteriores voltam em ")+N(Seconds)+TEXT(" s."),800,448,23,Sea,690,1);
+        Text(TEXT("Esc para restaurar    ·    Enter para confirmar"),800,500,19,Dim,690,1);
+        if(Button(TEXT("Restaurar"),450,582,330,57))DisplayAction=EDisplayAction::Restore;
+        if(Button(TEXT("Manter e salvar"),820,582,330,57,1))DisplayAction=EDisplayAction::Keep;
+        return;
+    }
+    Text(TEXT("Opções"),800,131,39,Gold,688,1,1);
+    if(Button(TEXT("Vídeo"),450,178,342,44,VideoTab?1:0))VideoTab=true;
+    if(Button(TEXT("Mesa e som"),808,178,342,44,VideoTab?0:1))VideoTab=false;
+    if(!VideoTab)
+    {
+        auto Switch=[this](const FString& Title,const FString& Label,int Y){
+            Text(Title,449,Y,21,Ivory,316,0,2);return Button(Label,801,Y-21,349,42);
+        };
+        if(Switch(TEXT("Mapa da mesa"),Night?TEXT("Mar das Estrelas"):TEXT("Costa do Reino"),272)){Night=!Night;Table->SetNight(Night);}
+        if(Switch(TEXT("Câmera"),Top?TEXT("Vista aérea"):TEXT("Perspectiva"),328))Top=!Top;
+        if(Switch(TEXT("Animações"),MutedMotion?TEXT("Reduzidas"):TEXT("Completas"),384))MutedMotion=!MutedMotion;
+        if(Switch(TEXT("Música"),Music?TEXT("Ligada"):TEXT("Desligada"),440)){Music=!Music;Audio.SetMusic(Music);}
+        if(Switch(TEXT("Efeitos sonoros"),Effects?TEXT("Ligados"):TEXT("Desligados"),496)){Effects=!Effects;Audio.SetEffects(Effects);}
+        Ribbon(450,544,700);
+        if(Switch(TEXT("Adversários na partida rápida"),N(Bots)+TEXT("   ·   IA"),588))Bots=Bots%5+1;
+        if(Switch(TEXT("Objetivo na partida rápida"),ObjectiveName(Objective),644))Objective=(Objective+1)%5;
+        Text(TEXT("A roda do mouse aproxima a mesa. O clique direito cancela a seleção."),800,701,18,Dim,689,1);
+        if(Button(TEXT("Voltar"),573,743,454,51,1)){Modal=EPanel::None;Save();}
+        return;
+    }
+
+    Text(TEXT("Modo de exibição"),450,281,21,Ivory,254,0,2);
+    for(int32 I=0;I<2;++I)
+    {
+        const bool Full=I==0;
+        if(Button(Full?TEXT("Tela cheia"):TEXT("Janela"),710+226*I,259,214,44,Draft.Fullscreen==Full?1:0)
+            && Full!=Draft.Fullscreen)
+        {
+            Draft.Fullscreen=Full;
+            const auto Sizes=AvailableSizes(Full);
+            if(!Sizes.Contains(Draft.Size))Draft.Size=Sizes.Last();
+        }
+    }
+    Text(Draft.Fullscreen?TEXT("Resolução 3D"):TEXT("Tamanho da janela"),450,355,21,Ivory,254,0,2);
+    const auto Sizes=AvailableSizes(Draft.Fullscreen);
+    int32 Index=Sizes.IndexOfByKey(Draft.Size);
+    if(Button(TEXT("‹"),710,332,60,46))Index=(Index+Sizes.Num()-1)%Sizes.Num();
+    if(Button(TEXT("›"),1090,332,60,46))Index=(Index+1)%Sizes.Num();
+    if(Sizes.IsValidIndex(Index))Draft.Size=Sizes[Index];
+    const bool Native=Draft.Fullscreen && Draft.Size==Desktop;
+    Text(SizeName(Draft.Size)+(Native?TEXT("   ·   Nativa"):TEXT("")),930,355,22,Native?Sea:Ivory,296,1,2);
+    Text(Draft.Fullscreen?TEXT("A interface permanece em ")+SizeName(Desktop)+TEXT(". Só a cena 3D muda de resolução."):
+        TEXT("A janela precisa caber no monitor com espaço para a barra de título."),800,411,18,Dim,700,1);
+    Ribbon(450,447,700);
+
+    Text(TEXT("Qualidade gráfica"),450,497,21,Ivory,247,0,2);
+    for(int32 I=0;I<3;++I)
+        if(Button(Profiles[I],710+150*I,475,140,44,Draft.Quality==I?1:0))Draft.Quality=I;
+    Text(TEXT("Sombras por ray tracing"),450,568,21,Ivory,348,0,2);
+    const bool Available=Table->RayTracingAvailable();
+    if(Button(!Available?TEXT("Indisponíveis"):Draft.RayShadows?TEXT("Ligadas"):TEXT("Desligadas"),
+               856,546,294,44,0,Available))Draft.RayShadows=!Draft.RayShadows;
+
+    const bool Changed=Display.Quality!=Draft.Quality || Display.Size!=Draft.Size ||
+                       Display.Fullscreen!=Draft.Fullscreen || Display.RayShadows!=Draft.RayShadows;
+    Ribbon(450,622,700);
+    Text(TEXT("Em uso    ·    ")+SizeName(Display.Size)+TEXT("    ·    ")+Profiles[Display.Quality]+
+         TEXT("    ·    limite de 60 FPS"),800,656,18,Sea,697,1,2);
+    Text(Changed?TEXT("Você terá 15 segundos para confirmar as mudanças."):
+         TEXT("Use as setas para escolher outra resolução."),800,699,18,Dim,700,1);
+    if(Button(TEXT("Voltar"),450,743,330,51)){Modal=EPanel::None;Save();}
+    if(Button(TEXT("Aplicar"),820,743,330,51,1,Changed))DisplayAction=EDisplayAction::Preview;
 }
