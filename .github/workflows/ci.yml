@@ -34,6 +34,11 @@ jobs:
           package-manager-cache: false
       - run: npm ci --no-audit --no-fund
       - run: npm run build
+      - name: Runtime portátil e licenças
+        shell: pwsh
+        run: |
+          $stage = New-Item -ItemType Directory -Path "$env:RUNNER_TEMP/regicida-runtime"
+          node native/Tools/runtime.mjs $stage.FullName
       - name: Regras e rede
         shell: bash
         run: node --test server/test/*.test.cjs

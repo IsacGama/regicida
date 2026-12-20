@@ -86,8 +86,14 @@ class Client {
     }
 }
 '@ | Set-Content -LiteralPath "$stage/Client.cs" -Encoding ascii
-        & "$env:SystemRoot/Microsoft.NET/Framework64/v4.0.30319/csc.exe" /nologo "/out:$exe" "$stage/Client.cs"
-        if ($LASTEXITCODE) { throw 'Fixture build failed.' }
+        # The .NET Framework compiler parses forward slashes as switch prefixes.
+        Push-Location -LiteralPath $stage
+        try {
+            & "$env:SystemRoot\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo '/out:Windows\Regicida.exe' Client.cs
+            if ($LASTEXITCODE) { throw 'Fixture build failed.' }
+        } finally {
+            Pop-Location
+        }
     } else {
         @'
 #!/bin/sh
