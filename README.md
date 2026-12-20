@@ -1,10 +1,14 @@
 # Regicida
 
-Jogo de estratégia e blefe para 2 a 6 participantes. O cliente 3D para Linux em Unreal Engine 5.7.4 e o cliente web compartilham o servidor de partidas. É possível jogar contra a IA ou combinar pessoas e bots na mesma mesa.
+Jogo de estratégia e blefe para 2 a 6 participantes. O cliente 3D em Unreal Engine 5.7.4 e o cliente web compartilham o servidor de partidas. É possível jogar contra a IA ou combinar pessoas e bots na mesma mesa.
+
+[![Testes no Linux e Windows](https://github.com/IsacGama/regicida/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/IsacGama/regicida/actions/workflows/ci.yml)
 
 ## Versão 3D
 
-- **Pacote Linux pronto** · Abra `./Jogar.sh` na pasta do pacote e selecione **Jogar contra a IA**. Consulte o [guia da mesa](native/Guia.md) para os controles, regras e convites.
+- **Downloads** · Consulte as [releases](https://github.com/IsacGama/regicida/releases). Quando uma versão estiver disponível, extraia o arquivo da sua plataforma e abra `Jogar.cmd` no Windows ou `./Jogar.sh` no Linux. Os arquivos “Source code” contêm apenas os fontes.
+- **Primeira partida** · Selecione **Jogar contra a IA**. Consulte o [guia da mesa](native/Guia.md) para os controles, regras e convites.
+- **Distribuição** · Veja como [criar e validar os pacotes nativos](native/RELEASES.md) com o GitHub Actions.
 - **Desenvolvimento** · Consulte a [preparação do projeto Unreal](native/README.md) e o [protocolo de partidas](server/README.md). As instruções de instalação web abaixo continuam válidas.
 - **Verificação** · Com as dependências instaladas, execute `npm test` para compilar os três workspaces e validar regras e conexões.
 

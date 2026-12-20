@@ -42,6 +42,9 @@ jobs:
       - name: Regras e rede
         shell: bash
         run: node --test server/test/*.test.cjs
+      - name: Pacotes de ambas as plataformas e publicação em duas etapas
+        if: runner.os == 'Linux'
+        run: python3 native/Tools/test_release.py
       - name: Lançador Windows e servidor local
         if: runner.os == 'Windows'
         shell: pwsh

@@ -1,0 +1,121 @@
+name: Release 3D
+run-name: Release ${{ inputs.version || github.ref_name }}
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Tag já enviada à master (ex. v2.0.0-rc.1)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ inputs.version || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  version:
+    name: Verificar tag e selecionar plataformas
+    if: github.event_name == 'push' || github.ref == 'refs/heads/master'
+    runs-on: ubuntu-24.04
+    outputs:
+      tag: ${{ steps.check.outputs.tag }}
+      sha: ${{ steps.check.outputs.sha }}
+      targets: ${{ steps.check.outputs.targets }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - id: check
+        env:
+          TAG: ${{ inputs.version || github.ref_name }}
+          LINUX: ${{ vars.REGICIDA_UE_LINUX }}
+          WINDOWS: ${{ vars.REGICIDA_UE_WINDOWS }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-(alpha|beta|rc)\.[0-9]+)?$ ]]
+          sha=$(git rev-parse --verify "refs/tags/$TAG^{commit}")
+          git merge-base --is-ancestor "$sha" origin/master
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then test "$sha" = "$GITHUB_SHA"; fi
+          targets=$(jq -cn '[if env.LINUX == "true" then "Linux" else empty end, if env.WINDOWS == "true" then "Windows" else empty end]')
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "targets=$targets" >> "$GITHUB_OUTPUT"
+
+  tests:
+    needs: version
+    uses: ./.github/workflows/ci.yml
+    with:
+      revision: ${{ needs.version.outputs.sha }}
+
+  build:
+    name: Unreal Shipping (${{ matrix.platform }})
+    needs: [version, tests]
+    if: needs.version.outputs.targets != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: ${{ fromJSON(needs.version.outputs.targets) }}
+    # Only opt in isolated, ephemeral machines with the licensed engine installed.
+    runs-on: [self-hosted, "${{ matrix.platform }}", X64, regicida-ue57]
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.version.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm ci --no-audit --no-fund
+      - name: Compilar o jogo e conferir o pacote
+        env:
+          TAG: ${{ needs.version.outputs.tag }}
+        shell: bash
+        run: |
+          if [[ "$RUNNER_OS" == Windows ]]; then py=python; else py=python3; fi
+          "$py" native/Tools/release.py "$TAG" native/Saved/Release
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: shipping-${{ matrix.platform }}
+          path: native/Saved/Release/Regicida-*
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 3
+
+  release:
+    name: Validar pacotes e preparar release
+    needs: [version, tests, build]
+    if: >-
+      !cancelled() && needs.version.result == 'success' && needs.tests.result == 'success' &&
+      (needs.build.result == 'success' || needs.build.result == 'skipped')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.version.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.build.result == 'success'
+        with:
+          pattern: shipping-*
+          path: packages
+          merge-multiple: true
+      - name: Publicar somente com os dois jogos nativos
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.version.outputs.tag }}
+          REVISION: ${{ needs.version.outputs.sha }}
+          TARGETS: ${{ needs.version.outputs.targets }}
+        run: python3 native/Tools/publish.py

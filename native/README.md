@@ -1,10 +1,10 @@
 # Regicida em Unreal Engine 5.7.4
 
-O cliente nativo do Linux usa a mesma mesa e as mesmas regras do cliente web. O jogo mantém o servidor autoritativo original em Node e os identificadores de ficha enviados em cada jogada. A cena e os controles são nativos da Unreal.
+O cliente nativo usa a mesma mesa e as mesmas regras do cliente web. O jogo mantém o servidor autoritativo original em Node e os identificadores de ficha enviados em cada jogada. A cena e os controles são nativos da Unreal.
 
-Para um pacote já compilado, leia o [guia de jogo](Guia.md). O pacote funciona sem o editor instalado.
+Para um pacote já compilado, leia o [guia de jogo](Guia.md). O pacote funciona sem o editor instalado. Para distribuir o jogo com o servidor e o Node.js incluídos, siga o [guia de releases Windows e Linux](RELEASES.md).
 
-## Primeira execução a partir do projeto
+## Primeira execução a partir do projeto no Linux
 
 Use a instalação compartilhada da Unreal. Por padrão os scripts procuram `$HOME/JellyGoNova/UE_5.7`. Para usar outra instalação, exporte `UE_ROOT` com a pasta que contém `Engine`. O projeto não contém uma cópia da engine.
 
