@@ -1,10 +1,15 @@
 # Regicida · Guia de mesa
 
-**Linux x86-64 · Unreal Engine 5.7.4 · 2 a 6 participantes**
+**Linux e Windows x64 · Unreal Engine 5.7.4 · 2 a 6 participantes**
 
 ## Primeira partida
 
-Na pasta deste guia, abra um terminal e execute `./Jogar.sh`. Mantenha as pastas `Linux`, `client` e `server` ao lado do lançador. A versão pronta usa Vulkan e inclui o jogo compilado. Para iniciar a mesa local, o lançador usa Node.js 18 ou mais recente, curl e flock do sistema.
+Extraia o pacote inteiro antes de jogar. Os arquivos de release incluem o jogo, o servidor local, o cliente web e o Node.js. Mantenha todas as pastas juntas. A Unreal Engine e o npm só são necessários para desenvolvimento.
+
+- **Linux** · Abra o terminal na pasta deste guia e execute `./Jogar.sh`. O jogo usa Vulkan. A mesa local requer `curl` e `flock`.
+- **Windows** · Abra `Jogar.cmd` na pasta deste guia. Se faltarem componentes de execução, rode o instalador em `Windows\Engine\Extras\Redist\en-us`, quando incluído. Para jogar com o perfil máximo, abra o PowerShell nesta pasta e execute `.\Jogar.cmd -CourtUltra -CourtRTX`. Se houver incompatibilidade com DirectX 12, tente `.\Jogar.cmd -d3d11 -windowed -ResX=1440 -ResY=810`.
+
+Os exemplos com `./Jogar.sh` neste guia usam o terminal Linux. No Windows, substitua por `.\Jogar.cmd`. Para definir uma variável, use, por exemplo, `$env:REGICIDA_LAN = '1'` no PowerShell antes de iniciar o jogo.
 
 Escolha **Jogar contra a IA**. Você começa com dois adversários. Para mudar isso, entre antes em **Opções** e escolha de uma a cinco IAs. Essa opção usa as regras de uma mesa multijogador. Você também pode escolher o objetivo ou deixar o jogo sorteá-lo.
 
@@ -22,7 +27,7 @@ Para começar direto no perfil máximo, use o atalho local **Regicida Ultra** ou
 | Alto | Acrescenta luz volumétrica e sombras de contato. |
 | Ultra | Acrescenta sombras locais das velas, reflexos de tela, sombras principais mais detalhadas e profundidade de campo no menu. |
 
-Em **Sombras por ray tracing**, escolha **Ligadas** para calcular por hardware a sombra da luz principal. Essa opção depende da GPU, do driver e do suporte a Vulkan SM6. As velas usam mapas de sombra. Se o desempenho cair, experimente primeiro desligar o ray tracing e depois reduzir a resolução 3D para 2560 × 1440. Em tela cheia, o texto e os controles permanecem na resolução do monitor. No modo janela, o tamanho precisa caber na área disponível.
+Em **Sombras por ray tracing**, escolha **Ligadas** para calcular por hardware a sombra da luz principal. Essa opção depende da GPU, do driver e do suporte a Shader Model 6 em Vulkan ou DirectX 12. As velas usam mapas de sombra. Se o desempenho cair, experimente primeiro desligar o ray tracing e depois reduzir a resolução 3D para 2560 × 1440. Em tela cheia, o texto e os controles permanecem na resolução do monitor. No modo janela, o tamanho precisa caber na área disponível.
 
 Para abrir uma janela menor uma única vez, execute `./Jogar.sh -windowed -ResX=1440 -ResY=810`. Se houver incompatibilidade ao iniciar, use `./Jogar.sh -sm5 -windowed -ResX=1440 -ResY=810` para abrir com o renderizador sem ray tracing.
 
@@ -81,4 +86,8 @@ Mantenha a janela aberta para tentar reconectar. Se outra pessoa estiver na part
 
 ---
 
-Adaptação do projeto de Isac Gama. Jogo de tabuleiro de [Roberto Pinheiro](https://pinheirobg.com/portfolio/regicida/). As fontes Cinzel e Lato acompanham as respectivas licenças em `Linux/Regicida/assets/fonts`.
+Adaptação do projeto de Isac Gama. Jogo de tabuleiro de [Roberto Pinheiro](https://pinheirobg.com/portfolio/regicida/). As fontes Cinzel e Lato acompanham as respectivas licenças em `Regicida/assets/fonts` dentro da pasta da plataforma.
+
+Regicida usa Unreal® Engine. Unreal® é marca comercial ou registrada da Epic Games, Inc. nos Estados Unidos e em outros países.
+
+Unreal® Engine, Copyright 1998 – 2026, Epic Games, Inc. All rights reserved.

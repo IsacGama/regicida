@@ -1,0 +1,46 @@
+name: Testes
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_call:
+    inputs:
+      revision:
+        type: string
+        required: true
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Jogo e lançador (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.revision || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+      - name: Regras e rede
+        shell: bash
+        run: node --test server/test/*.test.cjs
+      - name: Lançador Windows e servidor local
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./native/Tools/test-launcher.ps1
+      - name: Lançador Linux e servidor local
+        if: runner.os == 'Linux'
+        run: native/Tools/test-launcher.sh

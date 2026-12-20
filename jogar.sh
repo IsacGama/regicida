@@ -9,7 +9,9 @@ falhar() { printf 'Regicida — %s\n' "$*" >&2; exit 1; }
 if [[ -x $root/Linux/Regicida.sh && -z ${REGICIDA_BIN:-} ]]; then
     REGICIDA_BIN="$root/Linux/Regicida.sh"
 fi
-if ! command -v node >/dev/null && [[ -d "$HOME/.nvm/versions/node" ]]; then
+if [[ -x "$root/runtime/node" && -x "$root/Linux/Regicida.sh" ]]; then
+    export PATH="$root/runtime:$PATH"
+elif ! command -v node >/dev/null && [[ -d "$HOME/.nvm/versions/node" ]]; then
     versao=$(ls -1 "$HOME/.nvm/versions/node" | sort -V | tail -1)
     export PATH="$HOME/.nvm/versions/node/$versao/bin:$PATH"
 fi
